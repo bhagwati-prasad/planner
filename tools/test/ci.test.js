@@ -154,6 +154,13 @@ describe('browser tests', () => {
     ])
     assert.doesNotMatch(workflow, /STRATA_BROWSERS/, 'CI runs every browser')
   })
+
+  it('pins its runner to an image the pinned Playwright installs browsers on', () => {
+    // ubuntu-latest moves to new releases; Playwright 1.56 cannot install browsers on Ubuntu 26.04.
+    const workflow = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+    const images = [...workflow.matchAll(/^\s*runs-on: (.+)$/gm)].map(m => m[1].trim())
+    assert.deepEqual(images, ['ubuntu-24.04'])
+  })
 })
 
 describe('size check', () => {
