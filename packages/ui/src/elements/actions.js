@@ -1,5 +1,5 @@
 /**
- * The shell's actions (spec §9: command palette, keyboard shortcuts). Every action is
+ * The shell's actions (spec §10: command palette, keyboard shortcuts). Every action is
  * available from the command palette; many also sit in the context menu, the toolbar or a
  * shortcut. They act through the strata facade, and through the canvas for view operations.
  */
@@ -281,7 +281,7 @@ export function registerDefaultActions(shell) {
     run: () => canvas()?.newPage(),
   })
 
-  // Arrange (spec §9)
+  // Arrange (spec §10)
   const arrange = (id, title, fn, min) =>
     add({
       id,

@@ -1,0 +1,18 @@
+{
+  "$comment": "The shell config (spec §18 Swappable UI, eng §11): which custom element fills each region of <strata-app>, and the overlays it adds. Change an element name to swap a panel, then run npm run generate:shell.",
+  "schemaVersion": 1,
+  "regions": {
+    "header": ["strata-toolbar"],
+    "left": ["strata-library", "strata-tree"],
+    "center": ["strata-canvas"],
+    "right": ["strata-inspector"],
+    "bottom": ["strata-problems", "strata-oplog"]
+  },
+  "overlays": ["strata-palette", "strata-context-menu"],
+  "titles": {
+    "strata-library": "Library",
+    "strata-tree": "Systems",
+    "strata-problems": "Problems",
+    "strata-oplog": "Console"
+  }
+}

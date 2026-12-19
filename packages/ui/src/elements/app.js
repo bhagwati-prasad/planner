@@ -1,66 +1,32 @@
+// @ts-check
 /**
- * <strata-app>: the workspace shell (spec §9 "Workspace layout", §16 "Swappable UI").
+ * <strata-app>: the workspace shell (spec §10 "Workspace layout", §18 "Swappable UI").
  *
  *   Left: library and project tree · Centre: canvas · Right: inspector · Bottom: dock
  *
- * Which element fills which region comes from a JSON shell config, so replacing
- * <strata-inspector> with your own element is one line. Every region element receives the
- * strata facade and the shell through properties (`el.strata`, `el.shell`).
+ * Which element fills which region comes from the shell config, packages/ui/shell.json, so
+ * replacing <strata-inspector> with your own element is one line there. Every region element
+ * receives the strata facade and the shell through properties (`el.strata`, `el.shell`). A
+ * page can also give a config of its own, which is checked as shell.json is:
  *
  *   const app = document.createElement('strata-app')
  *   app.config = { ...DEFAULT_CONFIG, regions: { ...DEFAULT_CONFIG.regions, right: ['my-inspector'] } }
  *   app.strata = strata
  *   document.body.append(app)
  */
+import { StrataError } from '../../../facade/src/index.js'
 import { Shell } from './shell.js'
 import { registerDefaultActions, shortcutOf, displayShortcut } from './actions.js'
-import { h, fill, define, adoptStyles } from './base.js'
-import { TOKENS_CSS as GENERATED_TOKENS_CSS } from '../tokens.js'
+import { StrataElement, h, fill, define } from './base.js'
+import { DEFAULT_SHELL_CONFIG, SHELL_REGIONS, readShellConfig } from '../shell-config.js'
 
-export const DEFAULT_CONFIG = Object.freeze({
-  regions: {
-    header: ['strata-toolbar'],
-    left: ['strata-library', 'strata-tree'],
-    center: ['strata-canvas'],
-    right: ['strata-inspector'],
-    bottom: ['strata-problems', 'strata-oplog'],
-  },
-  overlays: ['strata-palette', 'strata-context-menu'],
-  titles: {
-    'strata-library': 'Library',
-    'strata-tree': 'Systems',
-    'strata-problems': 'Problems',
-    'strata-oplog': 'Console',
-  },
-})
+/** The default shell config, from shell.json. */
+export const DEFAULT_CONFIG = DEFAULT_SHELL_CONFIG
 
-/**
- * Design tokens (spec §16, design system §3, §15): the generated tokens, with the names the shell's
- * elements used before them mapped onto the semantic tokens, so every theme reaches them.
- */
-export const TOKENS_CSS = `${GENERATED_TOKENS_CSS}
-:root {
-  --st-font: var(--st-type-body);
-  --st-mono: 400 12px/16px var(--st-font-mono);
-  --st-radius: var(--st-radius-md);
-  --st-bg: var(--st-color-bg-canvas);
-  --st-panel: var(--st-color-bg-surface);
-  --st-field: var(--st-color-bg-raised);
-  --st-line: var(--st-color-border-default);
-  --st-text: var(--st-color-text-primary);
-  --st-muted: var(--st-color-text-secondary);
-  --st-accent: var(--st-color-accent);
-  --st-accent-soft: var(--st-color-accent-subtle);
-  --st-on-accent: var(--st-color-text-on-accent);
-  --st-danger: var(--st-color-danger-text);
-  --st-warn: var(--st-color-warning-text);
-  --st-warn-soft: var(--st-color-warning-bg);
-  --st-success: var(--st-color-success-text);
-  --st-shadow: var(--st-elevation-1);
-  --st-shadow-lg: var(--st-elevation-2);
-  --st-scrim: var(--st-color-scrim);
-}
-`
+/** The app's toasts and help overlay; its regions are added once it has a facade. */
+const APP_TEMPLATE = document.createElement('template')
+APP_TEMPLATE.innerHTML =
+  '<div class="toasts" part="toasts" role="status" aria-live="polite"></div><div class="help" part="help" hidden></div>'
 
 const APP_CSS = `
 :host { display: grid; height: 100%; min-height: 0; background: var(--st-bg); color: var(--st-text); font: var(--st-font);
@@ -87,9 +53,9 @@ const APP_CSS = `
 .panels > [hidden] { display: none; }
 .toasts { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; z-index: 60; pointer-events: none; }
 .toast { background: var(--st-text); color: var(--st-bg); padding: 7px 14px; border-radius: 8px; box-shadow: var(--st-shadow-lg); max-width: 70vw; }
-.toast.error { background: var(--st-danger); color: #fff; }
-.toast.success { background: var(--st-success); color: #fff; }
-.help { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,0.3); display: grid; place-items: center; }
+.toast.error { background: var(--st-danger); color: var(--st-on-accent); }
+.toast.success { background: var(--st-success); color: var(--st-on-accent); }
+.help { position: fixed; inset: 0; z-index: 70; background: var(--st-scrim); display: grid; place-items: center; }
 .help[hidden] { display: none; }
 .help > div { background: var(--st-panel); color: var(--st-text); border-radius: 10px; padding: 16px 20px; width: min(640px, 92vw); max-height: 80vh; overflow: auto; box-shadow: var(--st-shadow-lg); }
 .help table { width: 100%; border-collapse: collapse; }
@@ -115,81 +81,113 @@ const GRAPH_KEYS = new Set([
   ' ',
 ])
 
-export class StrataApp extends HTMLElement {
-  /** @type {any} */
-  #strata = null
-  #config = DEFAULT_CONFIG
-  /** @type {Shell|null} */
-  #shell = null
+export class StrataApp extends StrataElement {
+  static css = APP_CSS
+  static baseCss = ''
+  static template = APP_TEMPLATE
+  /** The config comes first: the facade lays the regions out by it. */
+  static properties = ['config', 'shell', 'strata']
+
+  /** @type {import('../shell-config.js').ShellConfig} */
+  #config = DEFAULT_SHELL_CONFIG
+  /** @type {HTMLElement} */
   #toasts
+  /** @type {HTMLElement} */
   #help
   #built = false
-  #cleanup = []
 
   constructor() {
     super()
-    const root = this.attachShadow({ mode: 'open' })
-    adoptStyles(root, APP_CSS)
-    this.#toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' })
-    this.#help = h('div', {
-      class: 'help',
-      hidden: true,
-      onclick: e => {
-        if (e.target === this.#help) this.#help.hidden = true
-      },
+    const root = /** @type {ShadowRoot} */ (this.shadowRoot)
+    this.#toasts = /** @type {HTMLElement} */ (root.querySelector('.toasts'))
+    this.#help = /** @type {HTMLElement} */ (root.querySelector('.help'))
+    this.#help.addEventListener('click', e => {
+      if (e.target === this.#help) this.#help.hidden = true
     })
-    root.append(this.#toasts, this.#help)
   }
 
   get strata() {
-    return this.#strata
+    return super.strata
   }
+  /**
+   * The facade; the app makes its shell for it. Once the app has laid out its regions it keeps
+   * that facade: another fails with INVALID, so make a new strata-app for it.
+   * @throws {StrataError} INVALID
+   */
   set strata(value) {
-    this.#strata = value
-    this.#build()
+    if (this.#built && value !== this.shell?.strata)
+      throw new StrataError(
+        'INVALID',
+        'This strata-app is laid out for another facade; make a new strata-app for this one'
+      )
+    if (value && this.shell?.strata !== value) {
+      const shell = new Shell(value, { config: this.#config, root: this })
+      registerDefaultActions(shell)
+      shell.theme = initialTheme()
+      this.shell = shell
+    }
+    super.strata = value
   }
+
   get config() {
     return this.#config
   }
+  /**
+   * The shell config, checked as shell.json is; the default when none is given. Takes effect
+   * before the regions are laid out.
+   * @throws {StrataError} INVALID, naming its problems in `details.problems`
+   */
   set config(value) {
-    this.#config = value ?? DEFAULT_CONFIG
-  }
-  /** The shell, once built. */
-  get shell() {
-    return this.#shell
-  }
-
-  connectedCallback() {
-    this.#build()
-  }
-
-  disconnectedCallback() {
-    for (const fn of this.#cleanup) fn()
-    this.#cleanup = []
+    const read = readShellConfig(value ?? DEFAULT_SHELL_CONFIG)
+    if (read.ok === false) {
+      const problems = /** @type {string[]} */ (read.details.problems)
+      throw new StrataError('INVALID', `The shell config has problems: ${problems.join('; ')}`, {
+        problems,
+      })
+    }
+    this.#config = read.value
   }
 
-  #build() {
-    if (this.#built || !this.isConnected || !this.#strata) return
+  subscribe(strata, shell) {
+    this.listen(this.ownerDocument, 'keydown', e => this.#key(e))
+    return [
+      shell.on('notify', ({ message, kind }) => this.#toast(message, kind)),
+      shell.on('toggle-theme', () => {
+        shell.theme = shell.theme === 'dark' ? 'light' : 'dark'
+        applyTheme(shell.theme)
+        try {
+          localStorage.setItem('strata.theme', shell.theme)
+        } catch {
+          /* storage unavailable */
+        }
+        shell.emit('theme', shell.theme)
+      }),
+      shell.on('help', () => this.#showHelp()),
+    ]
+  }
+
+  /** Lays out the regions once; the elements in them render themselves. */
+  update() {
+    if (this.#built) return
     this.#built = true
-    installTokens(this.ownerDocument)
-    const shell = new Shell(this.#strata, { config: this.#config, root: this })
-    this.#shell = shell
-    registerDefaultActions(shell)
-    shell.theme = initialTheme()
+    const shell = /** @type {Shell} */ (this.shell)
     applyTheme(shell.theme)
-
     const root = /** @type {ShadowRoot} */ (this.shadowRoot)
-    const regions = this.#config.regions ?? {}
+    const regions = this.#config.regions
     const titles = this.#config.titles ?? {}
-    const make = tag => {
+    const make = (/** @type {string} */ tag) => {
       const el = /** @type {any} */ (document.createElement(tag))
       el.shell = shell
-      el.strata = this.#strata
+      el.strata = this.strata
       return el
     }
-    for (const area of ['header', 'left', 'center', 'right', 'bottom']) {
-      const tags = [].concat(regions[area] ?? [])
-      const region = h('div', { class: `region ${area}`, 'data-region': area })
+    for (const area of SHELL_REGIONS) {
+      const tags = [...(regions[area] ?? [])]
+      const region = h('div', {
+        class: `region ${area}`,
+        part: `region ${area}`,
+        'data-region': area,
+      })
       if (area === 'bottom' && tags.length > 1) {
         // The dock shows one panel at a time.
         const panels = tags.map(make)
@@ -212,7 +210,7 @@ export class StrataApp extends HTMLElement {
         panels.forEach((p, i) => {
           p.hidden = i !== 0
         })
-        panels[0]?.addEventListener('count', e => {
+        panels[0]?.addEventListener('count', (/** @type {any} */ e) => {
           tabs[0].textContent = `${titles[tags[0]] ?? tags[0]}${e.detail.count ? ` (${e.detail.count})` : ''}`
         })
         region.append(
@@ -235,29 +233,11 @@ export class StrataApp extends HTMLElement {
       if (tags.length) root.append(region)
     }
     for (const tag of this.#config.overlays ?? []) root.append(make(tag))
-
-    this.#cleanup.push(
-      shell.on('notify', ({ message, kind }) => this.#toast(message, kind)),
-      shell.on('toggle-theme', () => {
-        shell.theme = shell.theme === 'dark' ? 'light' : 'dark'
-        applyTheme(shell.theme)
-        try {
-          localStorage.setItem('strata.theme', shell.theme)
-        } catch {
-          /* storage unavailable */
-        }
-        shell.emit('theme', shell.theme)
-      }),
-      shell.on('help', () => this.#showHelp())
-    )
-    const onKey = e => this.#key(e)
-    this.ownerDocument.addEventListener('keydown', onKey)
-    this.#cleanup.push(() => this.ownerDocument.removeEventListener('keydown', onKey))
   }
 
   /** Global shortcuts. Typing in fields and keys the canvas handles itself are left alone. */
   #key(event) {
-    const shell = this.#shell
+    const shell = this.shell
     if (!shell) return
     const path = event.composedPath()
     const target = /** @type {HTMLElement} */ (path[0])
@@ -284,11 +264,12 @@ export class StrataApp extends HTMLElement {
   #toast(message, kind = 'info') {
     const el = h('div', { class: `toast ${kind}` }, message)
     this.#toasts.append(el)
-    setTimeout(() => el.remove(), kind === 'error' ? 6000 : 3000)
+    // It goes when its time is up, or with the app.
+    void this.wait(kind === 'error' ? 6000 : 3000).then(() => el.remove())
   }
 
   #showHelp() {
-    const shell = /** @type {Shell} */ (this.#shell)
+    const shell = /** @type {Shell} */ (this.shell)
     const rows = shell.actions().filter(a => a.shortcut)
     const canvas = [
       ['Drag a shape', 'Move it (Alt: no snapping)'],
@@ -348,11 +329,6 @@ export class StrataApp extends HTMLElement {
     this.#help.hidden = false
     close.focus()
   }
-}
-
-/** The design tokens, on the page itself, as a stylesheet adoptStyles shares. @param {Document} doc */
-function installTokens(doc) {
-  adoptStyles(doc, TOKENS_CSS)
 }
 
 function initialTheme() {

@@ -47,6 +47,10 @@ test('counts clicks', async ({ mount }) => {
 
 Package specs that need a harness of their own, such as strata-graph's `packages/graph/test/browser/harness.html`, go in `packages/<name>/test/*.spec.js` and also run served only.
 
+### What UI code holds
+
+`resources.js` exports `TRACK_RESOURCES`, a page script that keeps track of what code under `packages/ui/src` and `packages/graph/src` holds in the browser: event listeners, pending timers and animation frames, and observers still observing (task 0502, eng §11). It finds who registered each from the call stack, so the test runner's and the harness's own do not count. `window.trackedResources(element)` lists the listeners whose target can outlive the element (the window, the document, a target that is not a node, or a node in the page outside the element), counts as `own` the listeners on the element's own nodes in the page, so a test can see them pile up when it is mounted again, and counts the timers, frames and observers. Add it with `page.addInitScript(TRACK_RESOURCES)` before the page loads, as `csp.js`'s `RECORD_VIOLATIONS`, which records CSP violations. `packages/ui/test/element.spec.js` uses both, and `packages/graph/test/scene.spec.js` the tracker. Pending work counts only if code under those packages started it, so work a library such as d3 schedules for them counts too: strata-graph animates its zoom in frames of its own, which `destroy()` cancels, rather than with a d3 transition, whose scheduler outlives it by a frame.
+
 ### Fonts and visual snapshots
 
 Both harnesses wait for `browser/fonts.js` to load IBM Plex from `vendor/plex` before they report ready, so text measures and renders the same on every machine. It fetches the font files and adds them as `FontFace`s made from their bytes, never through `@font-face`, so no stylesheet font holds a page's load event. In CI, Firefox sometimes never reports a served page's `load` event at all, even on pages without fonts, so `page.goto` in `playwright.js` waits for the page's own `document.readyState` instead (#18). A visual test is tagged `@visual` and compares a screenshot:

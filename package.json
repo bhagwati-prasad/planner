@@ -25,6 +25,7 @@
     "lint": "node tools/checks.js lint",
     "vendor:verify": "node tools/vendor/verify.js",
     "generate:help": "node tools/help/generate.js",
+    "generate:shell": "node tools/shell/generate.js",
     "generate:tokens": "node tools/tokens/generate.js"
   },
   "bin": {

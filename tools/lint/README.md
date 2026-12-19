@@ -8,6 +8,7 @@ An in-house ESLint plugin for the rules the engineering guidelines mark **(lint)
 | `strata/banned-globals` | eng §2, §6 | No `window`, `document`, `navigator`, storage, `fetch`, `XMLHttpRequest`, timers, `Date.now`, `new Date()`, `performance.now`, `Math.random` or `console` in the packages eng §6 lists | `packages/*/src` of those packages |
 | `strata/no-dynamic-html` | eng §11 | `innerHTML`, `outerHTML` and `insertAdjacentHTML` take only static strings or a `sanitize…()` result | everywhere |
 | `strata/no-colour-literals` | eng §11 | Component CSS uses `var(--st-…)` tokens; hex, `rgb()`-style and named colours are rejected. Custom property definitions (the tokens themselves) may hold raw values | `.css` files and `static css` fields in `packages/ui` and `components/` |
+| `strata/no-style-attribute` | eng §11 | No `style` attributes or inline styles: no assignment to `.style` or its properties, no `.style.setProperty()`, `setAttribute('style', …)`, `Object.assign(el.style, …)` or `h(tag, { style })`. strata-graph's SVG, drawn with the CSSOM (eng §12), is outside it | `packages/ui/src` |
 | `strata/no-floating-promises` | eng §14 | Promises are awaited, returned, given a rejection handler, or marked fire-and-forget with `void` | everywhere |
 | `strata/no-only` | CLAUDE.md | No `it.only`, `test.only`, `describe.only` or `{ only: true }` | everywhere |
 | `strata/facade-help` | eng §20 | Public facade methods have help metadata: a JSDoc summary, `@param` tags (the signature) and an `@example` | `packages/facade/src` |

@@ -1,5 +1,6 @@
+// @ts-check
 /**
- * Bottom dock panels (spec §9): Problems, and the Console, which logs every command and
+ * Bottom dock panels (spec §10): Problems, and the Console, which logs every command and
  * accepts new ones as JSON. (An eval-based console would need 'unsafe-eval', which the
  * strict Content Security Policy forbids; the full JavaScript API is `strata` in the
  * browser's DevTools console.)
@@ -86,7 +87,7 @@ small { color: var(--st-muted); }
       }
     }
     const id = problem.kind === 'boundaryPort' ? `bp:${problem.id}` : problem.id
-    requestAnimationFrame(() => {
+    this.frame(() => {
       shell.select([id])
       shell.canvas?.graph?.zoomTo([id], { animate: !shell.reducedMotion })
     })

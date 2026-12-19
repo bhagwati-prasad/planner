@@ -1,5 +1,5 @@
 /**
- * <strata-library>: component and system library with search and drag-to-place (spec §9).
+ * <strata-library>: component and system library with search and drag-to-place (spec §10).
  * Drag an item onto the canvas, or click it to add it in the middle of the view.
  *
  * Components can be added here too (spec §7 "Loading paths": upload): drop a packed

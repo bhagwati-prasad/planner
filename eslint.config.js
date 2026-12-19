@@ -87,6 +87,12 @@ export default [
     rules: { 'strata/no-colour-literals': 'error' },
   },
   {
+    // eng §11: the shell styles itself with adopted stylesheets. strata-graph draws its SVG with
+    // the CSSOM (eng §12), which the CSP allows.
+    files: ['packages/ui/src/**/*.js'],
+    rules: { 'strata/no-style-attribute': 'error' },
+  },
+  {
     // .css files reach the rules through a processor that wraps them as JavaScript.
     files: ['**/*.css'],
     plugins: { strata },

@@ -1,5 +1,6 @@
+// @ts-check
 /**
- * <strata-inspector> (spec §9 "Right"): tabs for Properties, Metrics, Comments and Links.
+ * <strata-inspector> (spec §10 "Right"): tabs for Properties, Metrics, Comments and Links.
  * Shows the single selected item, or the current system when nothing is selected. Property
  * forms are generated from the component manifest's property schemas (spec §7); values are
  * validated by the core and commit on change, one undoable command each.
@@ -703,7 +704,7 @@ th { color: var(--st-muted); font-weight: 500; }
           {
             onclick: () => {
               strata.nav.up()
-              requestAnimationFrame(() => /** @type {any} */ (this.shell).select([node.id]))
+              this.frame(() => /** @type {any} */ (this.shell).select([node.id]))
             },
           },
           `Go to ${node.system.name}`
