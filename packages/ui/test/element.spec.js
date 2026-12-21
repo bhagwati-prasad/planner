@@ -355,7 +355,9 @@ test('the context menu opens where it is asked, inside the window', async ({ pag
   expect(result.inside).toBe(true)
 })
 
-test('an element moved into another document keeps its styles', async ({ page }) => {
+test('an element moved through another document of its window keeps its styles', async ({
+  page,
+}) => {
   await open(page)
   const result = await page.evaluate(async fixtures => {
     const f = await import(fixtures)
@@ -367,36 +369,89 @@ test('an element moved into another document keeps its styles', async ({ page })
     )
     const el = /** @type {any} */ (document.createElement('test-moved'))
     const host = /** @type {HTMLElement} */ (document.getElementById('host'))
-    const styles = (/** @type {Window} */ view) => {
-      const style = view.getComputedStyle(el.content)
+    const styles = () => {
+      const style = getComputedStyle(el.content)
       return { left: style.marginLeft, top: style.marginTop }
     }
     host.append(el)
     el.sheet.replaceSync('.content { margin-top: 5px; }')
+    // Into a document with no window, such as one a page builds DOM in, and back.
+    document.implementation.createHTMLDocument('').body.append(el)
+    host.append(el)
+    const through = styles()
+    // Adopted by a parsed document without going into it, and back.
+    new DOMParser().parseFromString('<p></p>', 'text/html').adoptNode(el)
+    host.append(el)
+    const adopted = styles()
+    el.sheet.replaceSync('.content { margin-top: 9px; }')
+    return { through, adopted, changed: styles().top }
+  }, FIXTURES)
+  expect(result).toEqual({
+    through: { left: '3px', top: '5px' },
+    adopted: { left: '3px', top: '5px' },
+    changed: '9px',
+  })
+})
+
+test('an element moved into another window and back keeps its styles', async ({ page }) => {
+  await open(page)
+  const result = await page.evaluate(async fixtures => {
+    const f = await import(fixtures)
+    f.ui.define(
+      'test-travelling',
+      class extends f.ui.StrataElement {
+        static css = '.content { margin-left: 3px; }'
+      }
+    )
+    const el = /** @type {any} */ (document.createElement('test-travelling'))
+    const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+    host.append(el)
+    el.sheet.replaceSync('.content { margin-top: 5px; }')
+    // Firefox gives an element moved into another window's document that window's prototype, so
+    // after a move this reads only what every element has, never its class's members.
+    const content = /** @type {Element} */ (el.shadowRoot.querySelector('.content'))
+    const styles = (/** @type {Window} */ view) => {
+      const style = view.getComputedStyle(content)
+      return { left: style.marginLeft, top: style.marginTop }
+    }
     const frame = document.createElement('iframe')
     host.append(frame)
     const view = /** @type {Window} */ (frame.contentWindow)
-    // Into a page in another document.
     view.document.body.append(el)
-    const moved = styles(view)
-    el.sheet.replaceSync('.content { margin-top: 9px; }')
-    const changed = styles(view).top
-    // Back, then through the other document without going into its page, and back again.
+    const there = styles(view)
     host.append(el)
-    view.document.adoptNode(el)
-    host.append(el)
-    const through = styles(window)
-    // Through a document with no window, such as one a page builds DOM in.
-    document.implementation.createHTMLDocument('').body.append(el)
-    host.append(el)
-    return { moved, changed, through, windowless: styles(window) }
+    return { there, back: styles(window) }
   }, FIXTURES)
   expect(result).toEqual({
-    moved: { left: '3px', top: '5px' },
-    changed: '9px',
-    through: { left: '3px', top: '9px' },
-    windowless: { left: '3px', top: '9px' },
+    there: { left: '3px', top: '5px' },
+    back: { left: '3px', top: '5px' },
   })
+})
+
+test('an element whose class an engine dropped on a move still adopts its styles', async ({
+  page,
+}) => {
+  await open(page)
+  const result = await page.evaluate(async fixtures => {
+    const f = await import(fixtures)
+    f.ui.define(
+      'test-reclassed',
+      class extends f.ui.StrataElement {
+        static css = '.content { margin-left: 3px; }'
+      }
+    )
+    const el = /** @type {any} */ (document.createElement('test-reclassed'))
+    const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+    host.append(el)
+    el.sheet.replaceSync('.content { margin-top: 5px; }')
+    // Firefox gives an element moved into another window's document that window's prototype.
+    Object.setPrototypeOf(el, HTMLElement.prototype)
+    document.implementation.createHTMLDocument('').body.append(el)
+    host.append(el)
+    const style = getComputedStyle(el.content)
+    return { left: style.marginLeft, top: style.marginTop }
+  }, FIXTURES)
+  expect(result).toEqual({ left: '3px', top: '5px' })
 })
 
 test('the canvas keeps its view and options when it leaves the page and comes back', async ({

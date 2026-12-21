@@ -184,6 +184,12 @@ export class StrataElement extends HTMLElement {
   #sheet = null
   /** @type {Document|null} the document whose stylesheets the shadow root holds */
   #doc = null
+  /**
+   * The class the element was made as. Its own code reads this rather than `this.constructor`,
+   * because Firefox gives an element moved into another window's document that window's prototype.
+   * @type {typeof StrataElement}
+   */
+  #ctor
   #live = false
   #scheduled = false
 
@@ -201,10 +207,10 @@ export class StrataElement extends HTMLElement {
 
   constructor() {
     super()
-    const ctor = /** @type {typeof StrataElement} */ (this.constructor)
+    this.#ctor = /** @type {typeof StrataElement} */ (this.constructor)
     const root = this.attachShadow({ mode: 'open' })
     this.#adoptStyles()
-    root.append(ctor.template.content.cloneNode(true))
+    root.append(this.#ctor.template.content.cloneNode(true))
     /** The element's container, `part="content"`, from its template. @type {HTMLElement} */
     this.content = /** @type {HTMLElement} */ (root.querySelector('.content'))
   }
@@ -241,6 +247,11 @@ export class StrataElement extends HTMLElement {
    * @example this.sheet.replaceSync(`[role="menu"] { left: ${x}px; top: ${y}px; }`)
    */
   get sheet() {
+    return this.#ownSheet()
+  }
+
+  /** The element's own stylesheet, made and adopted the first time it is asked for. */
+  #ownSheet() {
     if (!this.#sheet) {
       const View = /** @type {any} */ (this.ownerDocument.defaultView)
       const root = /** @type {ShadowRoot} */ (this.shadowRoot)
@@ -257,8 +268,7 @@ export class StrataElement extends HTMLElement {
     if (this.ownerDocument !== this.#doc) this.#adoptStyles()
     // Properties set before the element was defined hide its accessors; pass them through them.
     const self = /** @type {any} */ (this)
-    const ctor = /** @type {typeof StrataElement} */ (this.constructor)
-    for (const name of ctor.properties)
+    for (const name of this.#ctor.properties)
       if (Object.prototype.hasOwnProperty.call(self, name)) {
         const value = self[name]
         delete self[name]
@@ -301,13 +311,12 @@ export class StrataElement extends HTMLElement {
       this.#doc = null
       return
     }
-    const ctor = /** @type {typeof StrataElement} */ (this.constructor)
     const root = /** @type {ShadowRoot} */ (this.shadowRoot)
     const own = this.#sheet && [...this.#sheet.cssRules].map(rule => rule.cssText).join('\n')
     root.adoptedStyleSheets = []
-    for (const css of [ctor.baseCss, ctor.css]) if (css) adoptStyles(root, css)
+    for (const css of [this.#ctor.baseCss, this.#ctor.css]) if (css) adoptStyles(root, css)
     this.#sheet = null
-    if (own) this.sheet.replaceSync(own)
+    if (own) this.#ownSheet().replaceSync(own)
     this.#doc = this.ownerDocument
   }
 
