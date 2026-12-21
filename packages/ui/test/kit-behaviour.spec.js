@@ -103,6 +103,8 @@ test('a field commits on blur what it was given back, after an Enter', async ({ 
     unit: 'ms',
     value: '500',
   })
+  // Tab moves to this button rather than out of the page, where Firefox blurs nothing.
+  await mount(page, 'strata-button', {}, { text: 'Save' })
   for (const [name, first, back] of [
     ['Name', 'Checkout API', 'Orders API'],
     ['Timeout', '2s', '500'],
