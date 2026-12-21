@@ -22,6 +22,14 @@ path { display: none; }
 :host([disabled]) { cursor: default; color: var(--st-color-text-tertiary); }
 :host([disabled]) .box, :host([disabled]:hover) .box { border-color: var(--st-color-border-default); }
 :host([disabled][checked]) .box, :host([disabled][mixed]) .box { background: var(--st-color-border-default); border-color: var(--st-color-border-default); }
+@media (forced-colors: active) {
+  :host([checked]) .box, :host([mixed]) .box { background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+  svg { stroke: HighlightText; }
+  :host([disabled]) { color: GrayText; }
+  :host([disabled]) .box { border-color: GrayText; }
+  :host([disabled][checked]) .box, :host([disabled][mixed]) .box { background: GrayText; border-color: GrayText; }
+  :host(:focus-visible) { outline-color: Highlight; }
+}
 `
 
 const CHECKBOX_TEMPLATE = document.createElement('template')
@@ -34,6 +42,9 @@ CHECKBOX_TEMPLATE.innerHTML =
  */
 export class ToggleControl extends KitControl {
   static observedAttributes = ['disabled', 'reason', 'checked', 'mixed']
+  static properties = ['disabled', 'reason', 'checked']
+  // The element itself takes the focus and the keys.
+  static delegatesFocus = false
   /** The ARIA role the element takes. */
   static role = 'checkbox'
   /** @type {string[]} */
@@ -51,7 +62,11 @@ export class ToggleControl extends KitControl {
   subscribe() {
     this.listen(this, 'click', () => this.#toggle())
     const ctor = /** @type {typeof ToggleControl} */ (this.constructor)
-    this.keys(this, Object.fromEntries(ctor.toggleKeys.map(key => [key, () => this.#toggle()])))
+    // A held key toggles once: its repeats are taken but change nothing.
+    const toggle = (/** @type {KeyboardEvent} */ event) => {
+      if (!event.repeat) this.#toggle()
+    }
+    this.keys(this, Object.fromEntries(ctor.toggleKeys.map(key => [key, toggle])))
     return []
   }
 
@@ -63,9 +78,10 @@ export class ToggleControl extends KitControl {
     this.showDisabled(this)
   }
 
+  /** Toggles it; a mixed one becomes checked first, as the WAI-ARIA checkbox pattern has it. */
   #toggle() {
     if (this.disabled) return
-    this.checked = !this.checked
+    this.checked = this.hasAttribute('mixed') || !this.checked
     this.changed(this.checked)
   }
 }

@@ -20,6 +20,11 @@ const SEGMENTED_CSS = `
 [role="radio"][aria-checked="true"] { background: var(--st-color-accent-subtle); color: var(--st-color-accent); font-weight: 600; }
 :host([disabled]) [role="radio"], :host([disabled]) [role="radio"]:hover { color: var(--st-color-text-tertiary); cursor: default; }
 :host([disabled]) [role="radio"][aria-checked="true"] { background: var(--st-color-bg-surface); }
+@media (forced-colors: active) {
+  [role="radio"][aria-checked="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  :host([disabled]) [role="radio"] { color: GrayText; }
+  :host([disabled]) [role="radio"][aria-checked="true"] { background: GrayText; color: Canvas; }
+}
 `
 
 const SEGMENTED_TEMPLATE = document.createElement('template')
@@ -29,6 +34,12 @@ export class StrataSegmented extends KitControl {
   static css = SEGMENTED_CSS
   static template = SEGMENTED_TEMPLATE
   static observedAttributes = ['disabled', 'reason', 'label', 'value']
+  static properties = ['disabled', 'reason', 'value']
+  // Its segments take the focus themselves, the selected one first (a roving tab stop).
+  static delegatesFocus = false
+
+  /** The options the segments show, as a string, so they are made again only when it changes. */
+  #shown = ''
 
   /** The selected segment's value. Setting it reports nothing. */
   get value() {
@@ -49,7 +60,12 @@ export class StrataSegmented extends KitControl {
   subscribe() {
     // Options added or changed later show at once.
     const watch = new MutationObserver(() => this.update())
-    watch.observe(this, { childList: true, subtree: true, characterData: true })
+    watch.observe(this, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributeFilter: ['value'],
+    })
     this.cleanup(() => watch.disconnect())
     const move = (/** @type {number|'first'|'last'} */ to) => () => this.#move(to)
     this.keys(this.content, {
@@ -76,25 +92,29 @@ export class StrataSegmented extends KitControl {
     this.showDisabled(this)
     const options = this.options
     const selected = options.some(o => o.value === this.value) ? this.value : options[0]?.value
-    const focused = this.shadowRoot?.activeElement
-    const focusedValue = focused instanceof HTMLElement ? focused.dataset.value : undefined
-    fill(
-      this.content,
-      options.map(option =>
-        h(
-          'div',
-          {
-            role: 'radio',
-            part: 'segment',
-            tabindex: option.value === selected ? '0' : '-1',
-            'aria-checked': String(option.value === this.value),
-            dataset: { value: option.value },
-          },
-          option.label
+    // The segments are made again only when the options change, so focus stays where it is.
+    const shown = JSON.stringify(options)
+    if (shown !== this.#shown) {
+      this.#shown = shown
+      const focused = this.shadowRoot?.activeElement
+      const at = focused instanceof HTMLElement ? [...this.content.children].indexOf(focused) : -1
+      fill(
+        this.content,
+        options.map(option =>
+          h(
+            'div',
+            { role: 'radio', part: 'segment', dataset: { value: option.value } },
+            option.label
+          )
         )
       )
-    )
-    if (focusedValue !== undefined) this.#segment(focusedValue)?.focus()
+      if (at >= 0) /** @type {HTMLElement|undefined} */ (this.content.children[at])?.focus()
+    }
+    for (const segment of /** @type {HTMLElement[]} */ ([...this.content.children])) {
+      const value = segment.dataset.value
+      segment.tabIndex = value === selected ? 0 : -1
+      segment.setAttribute('aria-checked', String(value === this.value))
+    }
   }
 
   /** @param {string} value @returns {HTMLElement|null} */

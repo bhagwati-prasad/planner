@@ -29,6 +29,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance:
 .invalid .field { border-color: var(--st-color-danger-text); }
 :host([disabled]) .field, :host([disabled]) .field:hover { border-color: var(--st-color-border-default); }
 :host([disabled]) input, :host([disabled]) .unit { color: var(--st-color-text-tertiary); }
+@media (forced-colors: active) { :host([disabled]) .field { border-color: GrayText; } :host([disabled]) input, :host([disabled]) .unit { color: GrayText; } }
 `
 
 /** The field's markup: the input, its unit and its message, which describe it. */
@@ -48,7 +49,11 @@ export class StrataInput extends KitControl {
     'unit',
     'error',
     'value',
+    'min',
+    'max',
+    'step',
   ]
+  static properties = ['disabled', 'reason', 'value']
 
   /** @type {HTMLInputElement} */
   #input
@@ -78,7 +83,9 @@ export class StrataInput extends KitControl {
   }
 
   subscribe() {
-    this.listen(this.#input, 'change', () => this.#commit())
+    // A blur commits what changed since the last commit, even text given back after an Enter,
+    // which the native change event would miss.
+    this.listen(this.#input, 'blur', () => this.#commit())
     this.keys(this.#input, { Enter: () => this.#commit() })
     return []
   }
@@ -89,6 +96,11 @@ export class StrataInput extends KitControl {
     input.type = type === 'number' || type === 'search' ? type : 'text'
     input.setAttribute('aria-label', this.getAttribute('label') ?? '')
     input.placeholder = this.getAttribute('placeholder') ?? ''
+    for (const name of ['min', 'max', 'step']) {
+      const value = input.type === 'number' ? this.getAttribute(name) : null
+      if (value === null) input.removeAttribute(name)
+      else input.setAttribute(name, value)
+    }
     input.readOnly = this.disabled
     this.showDisabled(input)
     const error = this.getAttribute('error') ?? ''

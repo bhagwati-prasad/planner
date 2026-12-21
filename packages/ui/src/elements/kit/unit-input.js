@@ -15,10 +15,26 @@ import { KitControl } from './control.js'
 import { FIELD_CSS, FIELD_TEMPLATE } from './input.js'
 
 /** A number as people write it, with digit grouping: 2000 is "2,000". */
-const NUMBER = new Intl.NumberFormat('en', { maximumFractionDigits: 6 })
+export const NUMBER = new Intl.NumberFormat('en', { maximumFractionDigits: 6 })
 
 /** A bare number, possibly with digit grouping, such as "2,000" or "-0.5". */
 const BARE = /^[-+]?(\d{1,3}(,\d{3})+|\d*)(\.\d+)?$/
+
+/**
+ * How many canonical units one of a unit is, read by the facade's own parser: 1 for ms and 1000
+ * for s in a duration, 1000 for KB in a size, 0.01 for % in a percent. 1 when there is no unit.
+ * @param {string|null} quantity @param {string|null} unit
+ * @returns {number}
+ * @example unitFactor('duration', 's') // 1000
+ */
+export function unitFactor(quantity, unit) {
+  if (!quantity || !unit) return 1
+  const one = parseQuantity(quantity, `1 ${unit}`)
+  return one.ok && typeof one.value === 'number' && one.value > 0 ? one.value : 1
+}
+
+/** A number without binary floating-point noise, such as 14 for 14.000000000000002. */
+const clean = (/** @type {number} */ n) => Number(n.toPrecision(12))
 
 export class StrataUnitInput extends KitControl {
   static css = FIELD_CSS
@@ -33,9 +49,11 @@ export class StrataUnitInput extends KitControl {
     'min',
     'max',
   ]
+  static properties = ['disabled', 'reason', 'value']
 
   /** @type {HTMLInputElement} */
   #input
+  /** The value as given or committed, before the range in force clamps it. */
   #value = 0
   /** @type {string} what was typed and could not be read, or '' */
   #refused = ''
@@ -45,12 +63,15 @@ export class StrataUnitInput extends KitControl {
     this.#input = /** @type {HTMLInputElement} */ (this.content.querySelector('input'))
   }
 
-  /** The canonical value, such as milliseconds for a duration. Setting it reports nothing. */
+  /**
+   * The canonical value, such as milliseconds for a duration, within `min` and `max` as they are
+   * now, whichever came first. Setting it reports nothing.
+   */
   get value() {
-    return this.#value
+    return this.#clamp(this.#value)
   }
   set value(value) {
-    this.#value = this.#clamp(Number(value) || 0)
+    this.#value = Number(value) || 0
     this.#refused = ''
     if (this.isConnected) this.update()
   }
@@ -64,7 +85,8 @@ export class StrataUnitInput extends KitControl {
   }
 
   subscribe() {
-    this.listen(this.#input, 'change', () => this.#commit(this.#input.value))
+    // A blur commits an edit; an Enter or a blur that changes nothing stores nothing.
+    this.listen(this.#input, 'blur', () => this.#commit(this.#input.value))
     const step = (/** @type {number} */ by) => () => this.#step(by)
     this.keys(this.#input, {
       Enter: () => this.#commit(this.#input.value),
@@ -91,7 +113,7 @@ export class StrataUnitInput extends KitControl {
     message.textContent = this.#refused
       ? `"${this.#refused}" is not a ${this.getAttribute('quantity') ?? 'number'}`
       : ''
-    if (!this.#refused) input.value = this.format(this.#value)
+    if (!this.#refused) input.value = this.format(this.value)
   }
 
   /**
@@ -108,12 +130,8 @@ export class StrataUnitInput extends KitControl {
     return this.getAttribute('unit') ?? ''
   }
 
-  /** How many canonical units one of the field's unit is: 1 for ms, 1000 for s in a duration. */
   get #factor() {
-    const quantity = this.getAttribute('quantity')
-    if (!quantity || !this.#unit) return 1
-    const one = parseQuantity(quantity, `1 ${this.#unit}`)
-    return one.ok && typeof one.value === 'number' && one.value > 0 ? one.value : 1
+    return unitFactor(this.getAttribute('quantity'), this.#unit)
   }
 
   /** @param {number} value */
@@ -126,22 +144,29 @@ export class StrataUnitInput extends KitControl {
   }
 
   /**
-   * Reads what was typed: a bare number in the field's unit, or a quantity with its own unit.
+   * Reads a number in the field's unit, or a quantity with a unit of its own, through the facade,
+   * which moves the decimal point rather than multiplying, so 57 % is exactly 0.57, and refuses
+   * what the quantity cannot hold, such as a negative duration.
    * @param {string} text
    * @returns {number|undefined}
    */
   #read(text) {
-    const typed = text.trim()
-    if (BARE.test(typed) && /\d/.test(typed)) return Number(typed.replace(/,/g, '')) * this.#factor
+    const typed = text.trim().replace(/(\d),(?=\d{3}\b)/g, '$1')
     const quantity = this.getAttribute('quantity')
-    if (!quantity) return undefined
-    const read = parseQuantity(quantity, typed.replace(/(\d),(?=\d{3}\b)/g, '$1'))
+    const bare = BARE.test(typed) && /\d/.test(typed)
+    if (!quantity) return bare ? Number(typed) : undefined
+    const read = parseQuantity(quantity, bare && this.#unit ? `${typed} ${this.#unit}` : typed)
     return read.ok && typeof read.value === 'number' ? read.value : undefined
+  }
+
+  /** Whether the field holds something other than the value it shows. */
+  get #edited() {
+    return !!this.#refused || this.#input.value !== this.format(this.value)
   }
 
   /** @param {string} text */
   #commit(text) {
-    if (this.disabled) return
+    if (this.disabled || !this.#edited) return
     const value = this.#read(text)
     if (value === undefined) {
       this.#refused = text.trim()
@@ -151,20 +176,30 @@ export class StrataUnitInput extends KitControl {
     this.#set(value)
   }
 
-  /** @param {number} units  how many of the field's unit to add */
+  /**
+   * Steps by whole units of the field, from what is typed if it was edited.
+   * @param {number} units
+   */
   #step(units) {
     if (this.disabled) return
-    this.#set(this.#value + units * this.#factor)
+    const from = this.#edited ? this.#read(this.#input.value) : this.value
+    if (from === undefined) {
+      this.#refused = this.#input.value.trim()
+      this.update()
+      return
+    }
+    const next = clean(clean(from / this.#factor) + units)
+    const value = this.#read(String(next))
+    if (value !== undefined) this.#set(value)
   }
 
   /** @param {number} value */
   #set(value) {
-    const next = this.#clamp(value)
-    const changed = next !== this.#value
-    this.#value = next
+    const before = this.value
+    this.#value = value
     this.#refused = ''
     this.update()
-    if (changed) this.changed(next)
+    if (this.value !== before) this.changed(this.value)
   }
 }
 

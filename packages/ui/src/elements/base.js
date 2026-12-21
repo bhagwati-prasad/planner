@@ -209,11 +209,16 @@ export class StrataElement extends HTMLElement {
    * subscribes and renders as soon as it is in the page, and `subscribe` gets them if it has them.
    */
   static standalone = false
+  /**
+   * Whether focusing the element focuses the first focusable part of its shadow root, as a kit
+   * control whose button, field or thumb takes its keys wants.
+   */
+  static delegatesFocus = false
 
   constructor() {
     super()
     this.#ctor = /** @type {typeof StrataElement} */ (this.constructor)
-    const root = this.attachShadow({ mode: 'open' })
+    const root = this.attachShadow({ mode: 'open', delegatesFocus: this.#ctor.delegatesFocus })
     this.#adoptStyles()
     root.append(this.#ctor.template.content.cloneNode(true))
     /** The element's container, `part="content"`, from its template. @type {HTMLElement} */

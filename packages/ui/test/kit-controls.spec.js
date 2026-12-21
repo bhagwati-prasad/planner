@@ -4,98 +4,12 @@
 // with no serious violations in every theme, and matches its visual snapshots; typing `2s` into a
 // millisecond unit input stores 2,000. They run in the element harness, under the served CSP of
 // eng §16.
-import { test, expect, HARNESS } from '../../../tools/testing/playwright.js'
-import { RECORD_VIOLATIONS, strictCsp } from '../../../tools/testing/csp.js'
-import { AXE_SCRIPT, seriousViolations } from '../../../tools/testing/axe.js'
-
-const KIT = '/packages/ui/src/elements/kit/index.js'
-const FIXTURES = '/packages/ui/test/kit-fixtures.js'
-const CONTROLS = [
-  'strata-button',
-  'strata-input',
-  'strata-unit-input',
-  'strata-checkbox',
-  'strata-switch',
-  'strata-segmented',
-  'strata-slider',
-]
-
-/** The themes of design system §3: `data-theme`, and the system's colour scheme under it. */
-const THEMES = /** @type {const} */ ([
-  { name: 'light', theme: 'light', scheme: 'light' },
-  { name: 'dark', theme: 'dark', scheme: 'dark' },
-  { name: 'contrast-light', theme: 'contrast', scheme: 'light' },
-  { name: 'contrast-dark', theme: 'contrast', scheme: 'dark' },
-])
-
-/** Errors thrown in each page and not caught. */
-const pageErrors = new WeakMap()
-
-/**
- * Opens the element harness in a theme, with axe and the CSP recorder, and loads the kit.
- * @param {import('@playwright/test').Page} page
- * @param {(typeof THEMES)[number]} [theme]
- */
-async function open(page, theme = THEMES[0]) {
-  /** @type {string[]} */
-  const errors = []
-  pageErrors.set(page, errors)
-  page.on('pageerror', err => errors.push(err.message))
-  await page.emulateMedia({ colorScheme: theme.scheme, reducedMotion: 'reduce' })
-  await page.addInitScript(RECORD_VIOLATIONS)
-  await page.addInitScript({ path: AXE_SCRIPT })
-  const response = await page.goto(HARNESS)
-  expect(response?.headers()['content-security-policy']).toBe(strictCsp())
-  await page.waitForFunction(() => /** @type {any} */ (window).harnessReady === true)
-  await page.evaluate(
-    async ({ kit, theme }) => {
-      document.documentElement.dataset.theme = theme
-      await import(kit)
-    },
-    { kit: KIT, theme: theme.theme }
-  )
-}
-
-/**
- * Shows a control's gallery, or every control's, and returns the tags the kit left undefined.
- * @param {import('@playwright/test').Page} page
- * @param {string} [tag]
- */
-async function show(page, tag) {
-  return page.evaluate(
-    async ({ fixtures, tag, controls }) => {
-      const f = await import(fixtures)
-      f.gallery(tag)
-      return (tag ? [tag] : controls).filter(name => !customElements.get(name))
-    },
-    { fixtures: FIXTURES, tag, controls: CONTROLS }
-  )
-}
-
-/**
- * Records the `strata:value-changed` events of every element matching a selector, as their
- * details' values, in `window.changes`.
- * @param {import('@playwright/test').Page} page
- */
-async function recordChanges(page) {
-  await page.evaluate(() => {
-    const w = /** @type {any} */ (window)
-    w.changes = []
-    document.addEventListener('strata:value-changed', (/** @type {any} */ e) =>
-      w.changes.push(e.detail.value)
-    )
-  })
-}
-
-/** @param {import('@playwright/test').Page} page */
-const changes = page => page.evaluate(() => /** @type {any} */ (window).changes)
+import { test, expect } from '../../../tools/testing/playwright.js'
+import { seriousViolations } from '../../../tools/testing/axe.js'
+import { THEMES, CONTROLS, open, show, recordChanges, changes, noErrors } from './kit-harness.js'
 
 // Errors nothing caught, and CSP violations, fail every test.
-test.afterEach(async ({ page }) => {
-  const violations = await page.evaluate(() => /** @type {any} */ (window).cspViolations ?? [])
-  expect(violations, 'CSP violations').toEqual([])
-  expect(pageErrors.get(page) ?? [], 'errors nothing caught').toEqual([])
-})
+test.afterEach(noErrors)
 
 for (const theme of THEMES)
   test(`every control passes axe with no serious violations in the ${theme.name} theme`, async ({
@@ -132,8 +46,10 @@ test('a button is activated with Enter and Space, and a disabled one stays focus
   await run.focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Space')
+  // Tab reaches the disabled button, after the large one.
   const disabled = page.locator('strata-button[disabled]').locator('button')
-  await disabled.focus()
+  await page.locator('strata-button[size="lg"]').locator('button').focus()
+  await page.keyboard.press('Tab')
   await expect(disabled).toBeFocused()
   await expect(disabled).toHaveAttribute('aria-disabled', 'true')
   await expect(disabled).toHaveAttribute('title', 'Nothing to run yet')
@@ -193,7 +109,15 @@ test('typing 2s into a millisecond unit input stores 2,000', async ({ page }) =>
   await page.keyboard.press('Enter')
   await expect(timeout).toHaveAttribute('aria-invalid', 'true')
   expect(await stored()).toBe(261)
-  expect(await changes(page)).toEqual([2000, 250, 251, 261])
+  // In a kilobyte field, a bare number is kilobytes, and the stored value is bytes.
+  const payload = page.getByRole('textbox', { name: 'Payload' })
+  await payload.focus()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.type('1.5')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowUp')
+  await expect(payload).toHaveValue('2.5')
+  expect(await changes(page)).toEqual([2000, 250, 251, 261, 1500, 2500])
 })
 
 test('a checkbox toggles with Space, not Enter, and a mixed one becomes checked', async ({
@@ -239,8 +163,10 @@ test('a switch toggles with Space and Enter', async ({ page }) => {
   await expect(grid).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Enter')
   await expect(grid).toHaveAttribute('aria-checked', 'false')
+  // Tab reaches the disabled switch, after the one before it.
   const disabled = page.getByRole('switch', { name: 'Follow request' })
-  await disabled.focus()
+  await page.getByRole('switch', { name: 'Snap to grid' }).focus()
+  await page.keyboard.press('Tab')
   await expect(disabled).toBeFocused()
   await page.keyboard.press('Space')
   await expect(disabled).toHaveAttribute('aria-checked', 'false')

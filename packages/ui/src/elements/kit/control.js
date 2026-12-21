@@ -15,6 +15,7 @@ export const CONTROL_CSS = `
 :focus-visible { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: var(--st-space-1); }
 :focus:not(:focus-visible) { outline: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (forced-colors: active) { :focus-visible { outline-color: Highlight; } }
 `
 
 /**
@@ -28,9 +29,14 @@ export const CONTROL_CSS = `
  */
 export class KitControl extends StrataElement {
   static standalone = true
+  static delegatesFocus = true
   static baseCss = CONTROL_CSS
   /** @type {string[]} */
   static observedAttributes = ['disabled', 'reason']
+  static properties = ['disabled', 'reason']
+
+  /** @type {WeakSet<Element>} the parts whose title is the control's reason, set here */
+  #titled = new WeakSet()
 
   /** Whether the control is disabled: it stays focusable and visible, and ignores activation. */
   get disabled() {
@@ -62,8 +68,14 @@ export class KitControl extends StrataElement {
    */
   showDisabled(part) {
     part.setAttribute('aria-disabled', String(this.disabled))
-    if (this.disabled && this.reason) part.setAttribute('title', this.reason)
-    else part.removeAttribute('title')
+    if (this.disabled && this.reason) {
+      part.setAttribute('title', this.reason)
+      this.#titled.add(part)
+    } else if (this.#titled.has(part)) {
+      // Only the reason goes: a title the page gave the control stays.
+      part.removeAttribute('title')
+      this.#titled.delete(part)
+    }
   }
 
   /**
@@ -79,7 +91,8 @@ export class KitControl extends StrataElement {
 
   /**
    * Handles keys on a part until the control leaves the page. A handled key is taken: its default
-   * is prevented and it goes no further, so the app's shortcuts never see it.
+   * is prevented and it goes no further, so the app's shortcuts never see it. Keys that confirm
+   * text being composed, such as an IME's Enter, are left to the composition.
    * @param {EventTarget} part
    * @param {Record<string, (event: KeyboardEvent) => void>} handlers  by `key`, with `Shift+` for
    *   Shift, such as 'Shift+ArrowUp'
@@ -88,6 +101,7 @@ export class KitControl extends StrataElement {
   keys(part, handlers) {
     this.listen(part, 'keydown', (/** @type {KeyboardEvent} */ event) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.isComposing || event.keyCode === 229) return
       const key = event.key === 'Spacebar' ? ' ' : event.key
       const handler = (event.shiftKey && handlers[`Shift+${key}`]) || handlers[key]
       if (!handler) return

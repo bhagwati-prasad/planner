@@ -25,6 +25,7 @@ button:active { background: var(--st-color-bg-subtle); }
 :host([variant="danger"]) button:hover, :host([variant="danger"]) button:active { background: var(--st-color-danger-hover); border-color: var(--st-color-danger-hover); }
 :host([disabled]) button, :host([disabled]) button:hover, :host([disabled]) button:active { background: var(--st-color-bg-surface); border-color: var(--st-color-border-default); color: var(--st-color-text-tertiary); cursor: default; }
 :host([disabled][variant="ghost"]) button { background: transparent; border-color: transparent; }
+@media (forced-colors: active) { :host([disabled]) button, :host([disabled]) button:hover { color: GrayText; border-color: GrayText; } }
 `
 
 const BUTTON_TEMPLATE = document.createElement('template')

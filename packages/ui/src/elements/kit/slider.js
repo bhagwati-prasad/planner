@@ -11,7 +11,7 @@
 import { define, fill, h } from '../base.js'
 import { KitControl } from './control.js'
 import './input.js'
-import './unit-input.js'
+import { NUMBER, unitFactor } from './unit-input.js'
 
 const SLIDER_CSS = `
 .content { display: inline-flex; align-items: center; gap: var(--st-space-5); }
@@ -26,6 +26,12 @@ const SLIDER_CSS = `
 :host([disabled]) .track { cursor: default; }
 :host([disabled]) .fill { background: var(--st-color-border-default); }
 :host([disabled]) .thumb { border-color: var(--st-color-border-default); }
+@media (forced-colors: active) {
+  .track::before { background: CanvasText; forced-color-adjust: none; }
+  .fill { background: Highlight; forced-color-adjust: none; }
+  .thumb { background: Canvas; border-color: Highlight; forced-color-adjust: none; }
+  :host([disabled]) .fill, :host([disabled]) .thumb { border-color: GrayText; background: GrayText; }
+}
 `
 
 const SLIDER_TEMPLATE = document.createElement('template')
@@ -50,13 +56,15 @@ export class StrataSlider extends KitControl {
     'unit',
     'ticks',
   ]
+  static properties = ['disabled', 'reason', 'value']
 
   /** @type {HTMLElement} */
   #thumb
   /** @type {HTMLElement} */
   #track
-  /** @type {any} the paired input for exact values, made once */
+  /** @type {any} the paired input for exact values: a unit input for a quantity, else a number */
   #exact = null
+  /** The value as given or set, before the range in force clamps and snaps it. */
   #value = 0
 
   constructor() {
@@ -76,12 +84,15 @@ export class StrataSlider extends KitControl {
     return step > 0 ? step : 1
   }
 
-  /** The value, within min and max. Setting it reports nothing. */
+  /**
+   * The value, within `min` and `max` as they are now, whichever came first. Setting it reports
+   * nothing.
+   */
   get value() {
-    return this.#value
+    return this.#clamp(this.#value)
   }
   set value(value) {
-    this.#value = this.#clamp(Number(value) || 0)
+    this.#value = Number(value) || 0
     if (this.isConnected) this.update()
   }
 
@@ -94,7 +105,7 @@ export class StrataSlider extends KitControl {
   }
 
   subscribe() {
-    const by = (/** @type {number} */ steps) => () => this.#set(this.#value + steps * this.step)
+    const by = (/** @type {number} */ steps) => () => this.#set(this.value + steps * this.step)
     const to = (/** @type {'min'|'max'} */ end) => () => this.#set(this[end])
     this.keys(this.#thumb, {
       ArrowRight: by(1),
@@ -111,32 +122,34 @@ export class StrataSlider extends KitControl {
       End: to('max'),
     })
     this.#drag()
-    // The paired input's value is the slider's: it is reported once, as the slider's.
+    // The paired input's value is the slider's: it is reported once, as the slider's, and the
+    // field then shows the value the slider settled on. An empty or unreadable entry is ignored.
     this.listen(this.content, 'strata:value-changed', (/** @type {CustomEvent} */ event) => {
       if (event.target === this) return
       event.stopPropagation()
-      this.#set(Number(event.detail.value), false)
+      const text = String(event.detail.value).trim()
+      if (text !== '' && Number.isFinite(Number(text))) this.#set(Number(text), false)
+      this.update()
     })
     return []
   }
 
   update() {
     const thumb = this.#thumb
-    const label = this.getAttribute('label') ?? ''
-    thumb.setAttribute('aria-label', label)
+    const value = this.value
+    thumb.setAttribute('aria-label', this.getAttribute('label') ?? '')
     thumb.setAttribute('aria-valuemin', String(this.min))
     thumb.setAttribute('aria-valuemax', String(this.max))
-    thumb.setAttribute('aria-valuenow', String(this.#value))
-    thumb.setAttribute('aria-valuetext', this.#text(this.#value))
+    thumb.setAttribute('aria-valuenow', String(value))
+    thumb.setAttribute('aria-valuetext', this.#text(value))
     this.showDisabled(thumb)
-    const exact = this.#pairedInput()
-    exact.toggleAttribute('disabled', this.disabled)
-    exact.value = this.#exact?.localName === 'strata-input' ? String(this.#value) : this.#value
+    this.#syncExact(value)
     const span = this.max - this.min
-    const at = span > 0 ? ((this.#value - this.min) / span) * 100 : 0
+    const at = span > 0 ? ((value - this.min) / span) * 100 : 0
     // Where the thumb sits, in the element's own stylesheet: never a style attribute (eng §11).
     this.sheet.replaceSync(`.fill { width: ${at}%; } .thumb { left: ${at}%; }`)
-    const count = Math.floor(span / this.step) + 1
+    // A whole number of steps, allowing for binary rounding (0.3 / 0.1 is 2.9999999999999996).
+    const count = Math.floor(span / this.step + 1e-9) + 1
     const ticks = this.hasAttribute('ticks') && count <= MAX_TICKS ? count : 0
     fill(
       /** @type {HTMLElement} */ (this.content.querySelector('.ticks')),
@@ -144,31 +157,45 @@ export class StrataSlider extends KitControl {
     )
   }
 
-  /** The input for exact values: a unit input for a quantity, a number input otherwise. */
-  #pairedInput() {
-    if (!this.#exact) {
-      const quantity = this.getAttribute('quantity')
-      const attrs = { label: this.getAttribute('label') ?? '' }
-      this.#exact = quantity
-        ? h('strata-unit-input', {
-            ...attrs,
-            quantity,
-            unit: this.getAttribute('unit') ?? '',
-            min: String(this.min),
-            max: String(this.max),
-          })
-        : h('strata-input', { ...attrs, type: 'number' })
+  /**
+   * Keeps the paired input for exact values in step with the slider: a unit input for a quantity
+   * and a number input otherwise, made again if `quantity` comes or goes, with the slider's label,
+   * unit, range, state and value.
+   * @param {number} value
+   */
+  #syncExact(value) {
+    const quantity = this.getAttribute('quantity')
+    const tag = quantity ? 'strata-unit-input' : 'strata-input'
+    if (this.#exact?.localName !== tag) {
+      this.#exact?.remove()
+      this.#exact = h(tag)
       const holder = /** @type {HTMLElement} */ (this.content.querySelector('.exact'))
       holder.append(this.#exact)
     }
-    return this.#exact
+    const exact = this.#exact
+    /** @type {Record<string, string|null>} */
+    const attrs = quantity
+      ? { quantity, unit: this.getAttribute('unit') }
+      : { type: 'number', step: String(this.step) }
+    Object.assign(attrs, {
+      label: this.getAttribute('label') ?? '',
+      min: String(this.min),
+      max: String(this.max),
+      reason: this.getAttribute('reason'),
+    })
+    for (const [name, v] of Object.entries(attrs))
+      if (v === null) exact.removeAttribute(name)
+      else if (exact.getAttribute(name) !== v) exact.setAttribute(name, v)
+    exact.toggleAttribute('disabled', this.disabled)
+    exact.value = quantity ? value : String(value)
   }
 
-  /** @param {number} value */
+  /** The value as words: in the slider's unit for a quantity, as `250 ms`. @param {number} value */
   #text(value) {
+    const quantity = this.getAttribute('quantity')
     const unit = this.getAttribute('unit')
-    if (!this.getAttribute('quantity') || !unit) return String(value)
-    return `${this.#pairedInput().format(value)} ${unit}`
+    if (!quantity || !unit) return String(value)
+    return `${NUMBER.format(value / unitFactor(quantity, unit))} ${unit}`
   }
 
   /** @param {number} value */
@@ -176,11 +203,10 @@ export class StrataSlider extends KitControl {
     return Math.min(this.max, Math.max(this.min, value))
   }
 
-  /** @param {number} value  snapped to the nearest step from min */
+  /** @param {number} value  snapped to the nearest step from min, without binary rounding */
   #snap(value) {
     const steps = Math.round((value - this.min) / this.step)
-    const decimals = (String(this.step).split('.')[1] ?? '').length
-    return Number((this.min + steps * this.step).toFixed(decimals))
+    return Number((this.min + steps * this.step).toPrecision(12))
   }
 
   /**
@@ -190,7 +216,7 @@ export class StrataSlider extends KitControl {
   #set(value, snap = true) {
     if (this.disabled || !Number.isFinite(value)) return
     const next = this.#clamp(snap ? this.#snap(value) : value)
-    if (next === this.#value) return
+    if (next === this.value) return
     this.#value = next
     this.update()
     this.changed(next)
@@ -207,7 +233,9 @@ export class StrataSlider extends KitControl {
     let start = /** @type {number|null} */ (null)
     this.listen(track, 'pointerdown', (/** @type {PointerEvent} */ event) => {
       if (this.disabled || event.button !== 0) return
-      start = this.#value
+      // The track takes no focus: the thumb keeps it, so the keys go on moving the slider.
+      event.preventDefault()
+      start = this.value
       track.setPointerCapture(event.pointerId)
       this.#thumb.focus()
       this.value = valueAt(event)
@@ -216,7 +244,7 @@ export class StrataSlider extends KitControl {
       if (start !== null) this.value = valueAt(event)
     })
     const end = () => {
-      if (start !== null && this.#value !== start) this.changed(this.#value)
+      if (start !== null && this.value !== start) this.changed(this.value)
       start = null
     }
     this.listen(track, 'pointerup', end)

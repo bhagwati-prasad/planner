@@ -17,11 +17,21 @@ const SWITCH_CSS = `
 .thumb { position: absolute; top: 50%; left: 1px; width: 12px; height: 12px; margin-top: -6px; border-radius: var(--st-radius-full); background: var(--st-color-text-secondary); transition: transform var(--st-duration-base) var(--st-ease-standard), background-color var(--st-duration-base) var(--st-ease-standard); }
 :host(:hover) .track { border-color: var(--st-color-border-strong); }
 :host([checked]) .track { background: var(--st-color-accent); border-color: var(--st-color-accent); }
-:host([checked]) .thumb { transform: translateX(12px); background: var(--st-color-text-on-accent); }
+/* The thumb travels the track's inside, less its outline, which the contrast themes widen to 2 px. */
+:host([checked]) .thumb { transform: translateX(calc(14px - 2 * var(--st-stroke-control))); background: var(--st-color-text-on-accent); }
 :host([disabled]) { cursor: default; color: var(--st-color-text-tertiary); }
 :host([disabled]) .track, :host([disabled]:hover) .track { border-color: var(--st-color-border-default); }
 :host([disabled]) .thumb { background: var(--st-color-border-default); }
 @media (prefers-reduced-motion: reduce) { .track, .thumb { transition: none; } }
+@media (forced-colors: active) {
+  .thumb { background: CanvasText; forced-color-adjust: none; }
+  :host([checked]) .track { background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+  :host([checked]) .thumb { background: HighlightText; }
+  :host([disabled]) { color: GrayText; }
+  :host([disabled]) .track { border-color: GrayText; }
+  :host([disabled]) .thumb { background: GrayText; }
+  :host(:focus-visible) { outline-color: Highlight; }
+}
 `
 
 const SWITCH_TEMPLATE = document.createElement('template')
