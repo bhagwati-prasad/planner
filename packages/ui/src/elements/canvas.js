@@ -1,5 +1,6 @@
+// @ts-check
 /**
- * <strata-canvas>: the design surface (spec §9). Hosts strata-graph and its minimap, the
+ * <strata-canvas>: the design surface (spec §10). Hosts strata-graph and its minimap, the
  * breadcrumb and the page (view) tabs, and runs drill-down transitions: entering a composite
  * zooms into it before the child system appears; going up zooms back out of it
  * (IcePanel-style). Each system remembers its own viewport.
@@ -34,9 +35,18 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
 
   /** @type {import('../../../graph/src/index.js').Graph|null} */
   graph = null
+  /** @type {any} */
   #minimap = null
+  /** The diagram's options, kept while the canvas is out of the page; its theme is the shell's. */
+  #options = /** @type {Record<string, any>} */ ({
+    grid: 10,
+    deleteKeys: ['Delete'],
+    ariaLabel: 'Architecture diagram',
+    canConnect: (/** @type {any} */ s, /** @type {any} */ t) => this.#canConnect(s, t),
+  })
   /** @type {string|null} */
   #viewId = null
+  /** @type {string|null} the system shown and how it was reached, once its view is set */
   #key = null
   /** @type {Map<string, {x: number, y: number, k: number}>} */
   #transforms = new Map()
@@ -66,24 +76,13 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
     this.content.append(h('header', null, this.#crumbs, this.#pages), this.#stage)
   }
 
+  /**
+   * @param {any} strata
+   * @param {import('./shell.js').Shell} shell
+   */
   subscribe(strata, shell) {
     shell.canvas = this
-    if (!this.graph) {
-      this.graph = create(this.#graphHost, {
-        grid: 10,
-        theme: shell.theme ?? 'light',
-        deleteKeys: ['Delete'],
-        ariaLabel: 'Architecture diagram',
-        canConnect: (s, t) => this.#canConnect(s, t),
-      })
-      this.#minimap = createMinimap(
-        this.graph,
-        /** @type {HTMLElement} */ (this.#stage.querySelector('.minimap')),
-        { width: 200, height: 130 }
-      )
-      this.graph.on('intent', intent => this.intent(intent))
-      this.graph.on('transform', () => this.#showZoom())
-    }
+    this.#createGraph(shell)
     return [
       strata.on('change', () => this.invalidate()),
       strata.on('navigate', () => this.#navigated()),
@@ -101,6 +100,36 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
         else this.graph?.clearOverlay('highlight')
       }),
     ]
+  }
+
+  /**
+   * Makes the diagram and its minimap, which live while the canvas is in the page: when it
+   * leaves, they go, keeping the view and the options to make them again when it comes back.
+   * @param {import('./shell.js').Shell} shell
+   */
+  #createGraph(shell) {
+    const graph = create(this.#graphHost, { ...this.#options, theme: shell.theme ?? 'light' })
+    this.graph = graph
+    this.#minimap = createMinimap(
+      graph,
+      /** @type {HTMLElement} */ (this.#stage.querySelector('.minimap')),
+      { width: 200, height: 130 }
+    )
+    this.on(graph, 'intent', intent => this.intent(intent))
+    this.on(graph, 'transform', () => this.#showZoom())
+    this.cleanup(() => {
+      // Where the view was going, if a zoom is under way. A drill-in transition saved the view of
+      // the system it left when it began.
+      if (this.#key && !this.#transitioning) this.#transforms.set(this.#key, graph.restingTransform)
+      this.#key = null
+      this.#transitioning = false
+      this.#options = graph.options
+      this.#minimap?.destroy()
+      graph.destroy()
+      this.#minimap = null
+      this.graph = null
+      if (shell.canvas === this) shell.canvas = null
+    })
   }
 
   /** Applies a graph intent through the adapter; errors become notifications. @param {any} intent */
@@ -157,12 +186,12 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
     this.update()
   }
 
-  /** @param {'svg'|'png'} format */
   /**
    * Replays a finished run on the canvas (spec §11: animation replays the event stream, so its
    * speed never changes results): each message's dot travels its edge in order, and the time a
    * component spends before answering shows as a pause. One simulated millisecond takes 40 ms,
-   * kept between 0.3 s and 1.2 s per step so short hops stay visible.
+   * kept between 0.3 s and 1.2 s per step so short hops stay visible. The replay stops when the
+   * canvas leaves the page.
    * @param {{ trace: Array<{ atUs: number, event: string, message: { id: string, kind: string, edge: string } }> }} run
    */
   async animateRun(run) {
@@ -175,8 +204,8 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
         t => t.event === 'received' && t.message.id === sent.message.id
       )
       if (!received) continue
-      if (sent.atUs > atUs)
-        await new Promise(resolve => setTimeout(resolve, wallMs(sent.atUs - atUs)))
+      if (sent.atUs > atUs && !(await this.wait(wallMs(sent.atUs - atUs)))) return
+      if (this.graph !== graph) return
       await graph.animateToken(sent.message.edge, {
         durationMs: wallMs(received.atUs - sent.atUs),
         reverse: sent.message.kind === 'response',
@@ -185,6 +214,10 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
     }
   }
 
+  /**
+   * Saves the diagram as an SVG or PNG file.
+   * @param {'svg'|'png'} format
+   */
   async download(format) {
     if (!this.graph) return
     const name =
@@ -198,7 +231,9 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
         : await this.graph.exportPNG({ scale: 2 })
     const a = h('a', { href: URL.createObjectURL(blob), download: name })
     a.click()
-    setTimeout(() => URL.revokeObjectURL(/** @type {HTMLAnchorElement} */ (a).href), 2000)
+    const url = /** @type {HTMLAnchorElement} */ (a).href
+    // The browser reads the file after the click; it is freed later, or when the canvas leaves.
+    void this.wait(2000).then(() => URL.revokeObjectURL(url))
   }
 
   update() {
@@ -254,7 +289,7 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
     const graph = this.graph
     // A running transition renders whatever the path is when it ends.
     if (!graph || this.#transitioning) return
-    if (this.#key) this.#transforms.set(this.#key, graph.transform)
+    if (this.#key) this.#transforms.set(this.#key, graph.restingTransform)
     const previousKey = this.#key
     const path = strata.nav.toJSON()
     const current = path.at(-1)
@@ -270,7 +305,8 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
     ) {
       this.#transitioning = true
       graph.zoomTo([current.viaNodeId], { animate: true, padding: 0, maxScale: 8 })
-      await delay(TRANSITION_MS)
+      // Leaving the page ends the transition; the canvas shows the path when it comes back.
+      if (!(await this.wait(TRANSITION_MS)) || this.graph !== graph) return
       this.#transitioning = false
       this.update()
       return
@@ -391,8 +427,5 @@ nav button[aria-current="page"] { font-weight: 700; cursor: default; }
     return !a.length || !b.length || a.some(x => b.includes(x))
   }
 }
-
-/** @param {number} ms */
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 define('strata-canvas', StrataCanvas)

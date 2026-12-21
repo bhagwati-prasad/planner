@@ -65,6 +65,14 @@ describe('eslint.config.js', () => {
     )
   })
 
+  it("fails a style attribute in the shell's code, but not in strata-graph's SVG", async () => {
+    const code = "export function place(el) {\n  el.style.left = '4px'\n}\n"
+    assert.deepEqual(await ruleIds(code, 'packages/ui/src/elements/menu.js'), [
+      'strata/no-style-attribute',
+    ])
+    assert.deepEqual(await ruleIds(code, 'packages/graph/src/dom/graph.js'), [])
+  })
+
   it('fails it.only', async () => {
     assert.deepEqual(
       await ruleIds(

@@ -282,6 +282,13 @@ export class Graph {
   #iconCache = new Map()
   #renderedArea = null
   #raf = 0
+  /** The frame of a zoom being animated; destroy(), setTransform() and a gesture cancel it. */
+  #zoomFrame = 0
+  /** @type {{ x: number, y: number, k: number }|null} where the zoom being animated ends */
+  #zoomTarget = null
+  /** @type {Set<{ frame: number, end: () => void }>} request dots on their way along edges */
+  #travelling = new Set()
+  #destroyed = false
   #stats = { nodes: 0, edges: 0, frames: 0, annotations: 0, culled: false, ms: 0 }
   #zoom
   #resizeObserver = null
@@ -340,6 +347,14 @@ export class Graph {
   /** Current view transform: screen = world × k + (x, y). */
   get transform() {
     return { ...this.#transform }
+  }
+  /**
+   * Where the view comes to rest: the end of the zoom being animated, or else the transform.
+   * @returns {{ x: number, y: number, k: number }}
+   * @example saved[system.id] = graph.restingTransform
+   */
+  get restingTransform() {
+    return { ...(this.#zoomTarget ?? this.#transform) }
   }
   /** Selected ids, in selection order. */
   get selection() {
@@ -499,10 +514,58 @@ export class Graph {
   setTransform(t, { animate = false } = {}) {
     const d3 = this.#d3
     const z = d3.zoomIdentity.translate(t.x, t.y).scale(t.k)
-    if (animate && !this.#reducedMotion() && typeof this.#svg.transition === 'function')
-      this.#svg.transition().duration(350).call(this.#zoom.transform, z)
+    this.#stopZoom()
+    if (animate && !this.#reducedMotion()) this.#animateZoom(z)
     else this.#svg.call(this.#zoom.transform, z)
     return this
+  }
+
+  /** Stops the zoom being animated, where it is. */
+  #stopZoom() {
+    cancelAnimationFrame(this.#zoomFrame)
+    this.#zoomFrame = 0
+    this.#zoomTarget = null
+  }
+
+  /**
+   * Moves the view to a transform over 350 ms along d3's smooth zoom path, as a d3 zoom
+   * transition would, but in frames of the graph's own, so destroy() stops it at once and nothing
+   * of it outlives the graph. A pan, wheel or pinch the user starts stops it, as it stops a d3
+   * transition.
+   * @param {any} target  a d3 zoom transform
+   */
+  #animateZoom(target) {
+    const d3 = this.#d3
+    const { width, height } = this.#size
+    const set = (/** @type {any} */ z) => this.#svg.call(this.#zoom.transform, z)
+    if (!width || !height || typeof d3.interpolateZoom !== 'function') return set(target)
+    const from = d3.zoomTransform(this.#svg.node())
+    // A view is the world point at the centre and the world width shown, as d3-zoom interpolates.
+    const view = (/** @type {any} */ z) => [
+      (width / 2 - z.x) / z.k,
+      (height / 2 - z.y) / z.k,
+      width / z.k,
+    ]
+    const between = d3.interpolateZoom(view(from), view(target))
+    const ease = d3.easeCubicInOut ?? ((/** @type {number} */ p) => p)
+    const start = performance.now()
+    // Each frame asks for the next before it moves the view, so a 'transform' listener that
+    // stops the zoom, or destroys the graph, cancels the frame that would carry it on.
+    const step = (/** @type {number} */ now) => {
+      const p = Math.min(1, Math.max(0, (now - start) / 350))
+      if (p === 1) {
+        this.#zoomFrame = 0
+        this.#zoomTarget = null
+        set(target)
+        return
+      }
+      this.#zoomFrame = requestAnimationFrame(step)
+      const [x, y, w] = between(ease(p))
+      const k = width / w
+      set(d3.zoomIdentity.translate(width / 2 - x * k, height / 2 - y * k).scale(k))
+    }
+    this.#zoomTarget = { x: target.x, y: target.y, k: target.k }
+    this.#zoomFrame = requestAnimationFrame(step)
   }
 
   /**
@@ -584,6 +647,7 @@ export class Graph {
    * @returns {Promise<void>} resolves when the dot arrives
    */
   animateToken(edgeId, { durationMs = 600, reverse = false } = {}) {
+    if (this.#destroyed) return Promise.resolve()
     const path = /** @type {SVGPathElement|null} */ (
       this.#layers.edges
         ?.node()
@@ -598,17 +662,25 @@ export class Graph {
     }
     place(0)
     return new Promise(resolve => {
+      // destroy() ends a token on its way: its dot goes and its promise resolves.
+      const token = {
+        frame: 0,
+        end: () => {
+          cancelAnimationFrame(token.frame)
+          this.#travelling.delete(token)
+          dot.remove()
+          resolve()
+        },
+      }
+      this.#travelling.add(token)
       const start = performance.now()
       const step = (/** @type {number} */ now) => {
         const t = Math.min(1, Math.max(0, (now - start) / durationMs))
         place(t)
-        if (t < 1) requestAnimationFrame(step)
-        else {
-          dot.remove()
-          resolve()
-        }
+        if (t < 1) token.frame = requestAnimationFrame(step)
+        else token.end()
       }
-      requestAnimationFrame(step)
+      token.frame = requestAnimationFrame(step)
     })
   }
 
@@ -758,9 +830,12 @@ export class Graph {
     }
   }
 
-  /** Removes the diagram and its listeners. */
+  /** Removes the diagram and its listeners, and ends any zoom or token it is animating. */
   destroy() {
+    this.#destroyed = true
     cancelAnimationFrame(this.#raf)
+    this.#stopZoom()
+    for (const token of [...this.#travelling]) token.end()
     clearTimeout(this.#settle)
     this.#resizeObserver?.disconnect()
     for (const fn of this.#cleanup) fn()
@@ -1056,6 +1131,8 @@ export class Graph {
         return event.button === 1 || (event.button === 0 && this.#spaceDown)
       })
       .on('start', event => {
+        // A pan, pinch or ctrl+wheel the user starts takes over from an animated zoom.
+        if (event.sourceEvent) this.#stopZoom()
         if (event.sourceEvent?.type === 'mousedown') this.#svg.classed('sg-panning', true)
       })
       .on('zoom', event => {
@@ -1082,6 +1159,7 @@ export class Graph {
         dy = 0
       }
       const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.#size.height : 1
+      this.#stopZoom()
       this.#zoom.translateBy(
         this.#svg,
         (-dx * factor) / this.#transform.k,

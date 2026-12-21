@@ -8,6 +8,7 @@ import { rule as noColourLiterals } from './rules/no-colour-literals.js'
 import { rule as noDynamicHtml } from './rules/no-dynamic-html.js'
 import { rule as noFloatingPromises } from './rules/no-floating-promises.js'
 import { rule as noOnly } from './rules/no-only.js'
+import { rule as noStyleAttribute } from './rules/no-style-attribute.js'
 import { processor as css } from './processors/css.js'
 
 export const plugin = {
@@ -20,6 +21,7 @@ export const plugin = {
     'no-dynamic-html': noDynamicHtml,
     'no-floating-promises': noFloatingPromises,
     'no-only': noOnly,
+    'no-style-attribute': noStyleAttribute,
   },
   processors: { css },
 }

@@ -40,4 +40,8 @@ Core, facade and the non-UI packages: task 0118 took them to 250.7 KB of the 250
 
 ## Licences
 
-`licence.js` checks what comes from elsewhere; Strata's own code is proprietary (eng §1). Every package in `package-lock.json` must declare a licence on the permissive allow-list in `licence.js` (for an SPDX `OR`, one side is enough). Every folder in `vendor/` must be a library eng §16 approves (D3, Three.js, IBM Plex) and hold a licence file with the licence eng §1 names: ISC, MIT and OFL-1.1.
+`licence.js` checks what comes from elsewhere; Strata's own code is proprietary (eng §1). Every package in `package-lock.json` must declare a licence on the permissive allow-list in `licence.js` (for an SPDX `OR`, one side is enough). A development dependency, which never ships, may also carry a licence in `DEV_ONLY`: MPL-2.0, for axe-core, which the accessibility tests run ([ADR 0027](../../docs/adr/0027-mpl-licence-for-development-dependencies.md)). Every folder in `vendor/` must be a library eng §16 approves (D3, Three.js, IBM Plex) and hold a licence file with the licence eng §1 names: ISC, MIT and OFL-1.1.
+
+## Candidate baselines
+
+`baselines.js` renders one spec's visual tests in Chromium, writing every snapshot, for the manual **Candidate baselines** workflow (`.github/workflows/baselines.yml`), which uploads them for the human to review. It refuses any `SPEC` that is not a spec file in the repository, and the workflow passes the spec through the environment, never the shell. See `tools/testing/README.md`, "Fonts and visual snapshots".

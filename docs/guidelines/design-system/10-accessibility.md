@@ -16,7 +16,7 @@ Strata targets WCAG 2.2 AA across the app, including the canvas.
 - Status, heat and connection kinds never rely on colour alone; icons, line styles and text carry the same meaning.
 - The interface works at 200% browser zoom and with text spacing overrides.
 - `forced-colors` mode maps borders, focus and selection to system colours.
-- A high-contrast theme raises text to 7:1 and borders to 2 px.
+- A high-contrast theme raises text to 7:1 and control outlines to 2 px (`--st-stroke-control`, [ADR 0028](../../adr/0028-control-visuals-and-tokens-for-the-kit.md)).
 - Every panel has a heading, landmark roles and a logical tab order. Dialogs trap focus and return it on close.
 - Run state changes (playing, paused, stopped, finished, breakpoint hit) are announced. The scrubber is a slider whose value text gives the simulated time and event number.
 

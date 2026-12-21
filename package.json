@@ -24,13 +24,16 @@
     "format:check": "node tools/checks.js format:check",
     "lint": "node tools/checks.js lint",
     "vendor:verify": "node tools/vendor/verify.js",
-    "generate:help": "node tools/help/generate.js"
+    "generate:help": "node tools/help/generate.js",
+    "generate:shell": "node tools/shell/generate.js",
+    "generate:tokens": "node tools/tokens/generate.js"
   },
   "bin": {
     "strata": "packages/cli/bin/strata.js"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
+    "axe-core": "4.14.1",
     "eslint": "10.11.0",
     "prettier": "3.9.9",
     "typescript": "7.0.2"

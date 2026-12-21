@@ -1,0 +1,14 @@
+// @ts-check
+/**
+ * The UI kit's controls (task 0503, design system §7, ADR 0028), each defined once as a custom
+ * element that works on its own: <strata-button>, <strata-input>, <strata-unit-input>,
+ * <strata-checkbox>, <strata-switch>, <strata-segmented> and <strata-slider>.
+ */
+export { KitControl, CONTROL_CSS } from './control.js'
+export { StrataButton } from './button.js'
+export * from './input.js'
+export * from './unit-input.js'
+export * from './checkbox.js'
+export * from './switch.js'
+export * from './segmented.js'
+export * from './slider.js'

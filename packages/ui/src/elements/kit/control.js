@@ -1,0 +1,113 @@
+// @ts-check
+/**
+ * What every control of the kit shares (task 0503, design system §7, ADR 0028): it works on its
+ * own, without the facade or the shell; it reports the value it commits as a
+ * `strata:value-changed` event (eng §5, eng §11); a disabled control stays focusable, ignores
+ * activation and gives its reason; the keys a control handles never reach the app's shortcuts
+ * (design system §9); and its focus ring is the design system's, on `:focus-visible`.
+ */
+import { StrataElement } from '../base.js'
+
+/** Styles every control shares: its text, and the focus ring of design system §10. */
+export const CONTROL_CSS = `
+:host { display: inline-block; vertical-align: middle; box-sizing: border-box; color: var(--st-color-text-primary); font: var(--st-type-body); }
+*, *::before, *::after { box-sizing: border-box; }
+:focus-visible { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: var(--st-space-1); }
+:focus:not(:focus-visible) { outline: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (forced-colors: active) { :focus-visible { outline-color: Highlight; } }
+`
+
+/**
+ * The base of the kit's controls: standalone elements with the shared styles, a disabled state
+ * with its reason, and a way to report changes.
+ * @example
+ * class StrataSwitch extends KitControl {
+ *   static css = SWITCH_CSS
+ *   static template = SWITCH_TEMPLATE
+ * }
+ */
+export class KitControl extends StrataElement {
+  static standalone = true
+  static delegatesFocus = true
+  static baseCss = CONTROL_CSS
+  /** @type {string[]} */
+  static observedAttributes = ['disabled', 'reason']
+  static properties = ['disabled', 'reason']
+
+  /** @type {WeakSet<Element>} the parts whose title is the control's reason, set here */
+  #titled = new WeakSet()
+
+  /** Whether the control is disabled: it stays focusable and visible, and ignores activation. */
+  get disabled() {
+    return this.hasAttribute('disabled')
+  }
+  set disabled(value) {
+    this.toggleAttribute('disabled', !!value)
+  }
+
+  /** Why the control is disabled, shown as its tooltip (design system §7). */
+  get reason() {
+    return this.getAttribute('reason') ?? ''
+  }
+  set reason(value) {
+    this.setAttribute('reason', value)
+  }
+
+  /**
+   * Renders again when an observed attribute changes, once the control is in the page.
+   * @param {string} [name] @param {string|null} [old] @param {string|null} [value]
+   */
+  attributeChangedCallback(name, old, value) {
+    if (this.isConnected) this.update()
+  }
+
+  /**
+   * Marks the focusable part disabled or not, with the reason as its title.
+   * @param {Element} part
+   */
+  showDisabled(part) {
+    part.setAttribute('aria-disabled', String(this.disabled))
+    if (this.disabled && this.reason) {
+      part.setAttribute('title', this.reason)
+      this.#titled.add(part)
+    } else if (this.#titled.has(part)) {
+      // Only the reason goes: a title the page gave the control stays.
+      part.removeAttribute('title')
+      this.#titled.delete(part)
+    }
+  }
+
+  /**
+   * Reports a committed value as `strata:value-changed`, bubbling out of the shadow root.
+   * @param {unknown} value
+   * @example this.changed(this.checked)
+   */
+  changed(value) {
+    this.dispatchEvent(
+      new CustomEvent('strata:value-changed', { bubbles: true, composed: true, detail: { value } })
+    )
+  }
+
+  /**
+   * Handles keys on a part until the control leaves the page. A handled key is taken: its default
+   * is prevented and it goes no further, so the app's shortcuts never see it. Keys that confirm
+   * text being composed, such as an IME's Enter, are left to the composition.
+   * @param {EventTarget} part
+   * @param {Record<string, (event: KeyboardEvent) => void>} handlers  by `key`, with `Shift+` for
+   *   Shift, such as 'Shift+ArrowUp'
+   * @example this.keys(box, { ' ': () => this.toggle() })
+   */
+  keys(part, handlers) {
+    this.listen(part, 'keydown', (/** @type {KeyboardEvent} */ event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.isComposing || event.keyCode === 229) return
+      const key = event.key === 'Spacebar' ? ' ' : event.key
+      const handler = (event.shiftKey && handlers[`Shift+${key}`]) || handlers[key]
+      if (!handler) return
+      event.preventDefault()
+      event.stopPropagation()
+      handler(event)
+    })
+  }
+}

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { STEPS, runCheck } from '../ci/check.js'
 import { budgets, checkSizes } from '../ci/size.js'
 import { checkLicences } from '../ci/licence.js'
+import { baselineCommand } from '../ci/baselines.js'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -153,6 +154,59 @@ describe('browser tests', () => {
       'npm run check',
     ])
     assert.doesNotMatch(workflow, /STRATA_BROWSERS/, 'CI runs every browser')
+  })
+
+  it('pins its runner to an image the pinned Playwright installs browsers on', () => {
+    // ubuntu-latest moves to new releases; Playwright 1.56 cannot install browsers on Ubuntu 26.04.
+    const workflow = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+    const images = [...workflow.matchAll(/^\s*runs-on: (.+)$/gm)].map(m => m[1].trim())
+    assert.deepEqual(images, ['ubuntu-24.04'])
+  })
+})
+
+describe('candidate visual baselines', () => {
+  it('are rendered on demand for one spec, on the runner and browser CI uses, and uploaded for review', () => {
+    const workflow = readFileSync(join(ROOT, '.github/workflows/baselines.yml'), 'utf8')
+    const triggers = workflow.slice(workflow.indexOf('\non:'), workflow.indexOf('\npermissions:'))
+    assert.match(triggers, /workflow_dispatch:/, 'started by hand')
+    assert.doesNotMatch(triggers, /push|pull_request|schedule/, 'and only by hand')
+    assert.match(workflow, /^permissions:\n {2}contents: read$/m)
+    const images = [...workflow.matchAll(/^\s*runs-on: (.+)$/gm)].map(m => m[1].trim())
+    assert.deepEqual(images, ['ubuntu-24.04'])
+    const runs = [...workflow.matchAll(/^\s*(?:- )?run: (.+)$/gm)].map(m => m[1].trim())
+    assert.deepEqual(runs, [
+      'npm ci --ignore-scripts',
+      'npx playwright install --with-deps chromium',
+      'node tools/ci/baselines.js',
+    ])
+    assert.ok(
+      runs.every(run => !run.includes('${{')),
+      'the spec reaches the script through the environment, never the shell'
+    )
+    assert.match(workflow, /SPEC: \$\{\{ inputs\.spec \}\}/)
+    assert.match(workflow, /uses: actions\/upload-artifact@v4/)
+    assert.match(workflow, /path: \$\{\{ inputs\.spec \}\}-snapshots\//)
+  })
+
+  it('runs only the visual tests of a spec in the repository, in Chromium, writing every snapshot', () => {
+    assert.deepEqual(baselineCommand('packages/graph/test/states.spec.js'), [
+      'playwright',
+      'test',
+      'packages/graph/test/states.spec.js',
+      '--project=chromium-served',
+      '--grep',
+      '@visual',
+      '--update-snapshots=all',
+    ])
+    for (const spec of [
+      '../states.spec.js',
+      '/etc/states.spec.js',
+      'packages/graph/test/missing.spec.js',
+      'package.json',
+      'packages/graph/test/states.spec.js; rm -rf .',
+      '',
+    ])
+      assert.throws(() => baselineCommand(spec), /is not a spec in this repository/, spec)
   })
 })
 
@@ -324,6 +378,19 @@ describe('licence check', () => {
     assert.deepEqual(result.problems, [
       'copyleft@2.0.0 is GPL-3.0-only, which is not on the allow-list',
       'unknown@1.0.0 declares no licence',
+    ])
+  })
+
+  it('passes an MPL-2.0 development dependency, such as axe-core, and fails one that ships (ADR 0027)', () => {
+    const fixture = tree({
+      ...d3,
+      'package-lock.json': lock({
+        'node_modules/axe-core': { version: '4.14.1', license: 'MPL-2.0', dev: true },
+        'node_modules/shipped': { version: '1.0.0', license: 'MPL-2.0' },
+      }),
+    })
+    assert.deepEqual(checkLicences({ root: fixture.root }).problems, [
+      'shipped@1.0.0 is MPL-2.0, which is allowed only for development dependencies',
     ])
   })
 

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * <strata-context-menu> and <strata-toolbar>.
  */
@@ -117,9 +118,11 @@ kbd { font: var(--st-mono); font-size: 11px; color: var(--st-muted); }
     this.setAttribute('open', '')
     const width = 240
     const height = cleaned.length * 30
-    this.#menu.style.left = `${Math.min(target.clientX, window.innerWidth - width - 8)}px`
-    this.#menu.style.top = `${Math.min(target.clientY, window.innerHeight - height - 8)}px`
-    requestAnimationFrame(() =>
+    // Where it opens, through the element's own stylesheet: never a style attribute (eng §11).
+    const left = Math.round(Math.min(target.clientX, window.innerWidth - width - 8))
+    const top = Math.round(Math.min(target.clientY, window.innerHeight - height - 8))
+    this.sheet.replaceSync(`[role="menu"] { left: ${left}px; top: ${top}px; }`)
+    this.frame(() =>
       /** @type {HTMLElement|null} */ (
         this.#menu.querySelector('[role="menuitem"]:not(:disabled)')
       )?.focus()
@@ -152,7 +155,7 @@ kbd { font: var(--st-mono); font-size: 11px; color: var(--st-muted); }
   }
 }
 
-/** Mode tabs from spec §9; only Design exists in R0. */
+/** Mode tabs from spec §10; only Design exists in R0. */
 const MODES = [
   { id: 'design', title: 'Design' },
   { id: 'simulate', title: 'Simulate', release: 'R1' },

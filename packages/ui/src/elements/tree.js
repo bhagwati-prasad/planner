@@ -1,5 +1,5 @@
 /**
- * <strata-tree>: the project tree of systems (spec §9 "Left"): the root and every system
+ * <strata-tree>: the project tree of systems (spec §10 "Left"): the root and every system
  * placed inside it, at any depth, plus library systems. Click to navigate.
  */
 import { StrataElement, h, fill, define } from './base.js'

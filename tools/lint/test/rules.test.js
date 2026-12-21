@@ -170,6 +170,27 @@ tester.run('no-dynamic-html', rules['no-dynamic-html'], {
   ],
 })
 
+tester.run('no-style-attribute', rules['no-style-attribute'], {
+  valid: [
+    { code: 'sheet.replaceSync(\'[role="menu"] { left: 4px; }\')' },
+    { code: "el.setAttribute('class', 'note')" },
+    { code: 'const left = el.style.left' },
+    { code: 'const { color } = getComputedStyle(el)' },
+    { code: "h('p', { class: 'note' }, text)" },
+    { code: "const options = { style: 'compact' }" },
+  ],
+  invalid: [
+    { code: "el.style.left = '4px'", errors: [{ messageId: 'style' }] },
+    { code: "el.style['margin-top'] = '4px'", errors: [{ messageId: 'style' }] },
+    { code: "el.style = 'color: red'", errors: [{ messageId: 'style' }] },
+    { code: 'el.style.cssText += text', errors: [{ messageId: 'style' }] },
+    { code: "el.style.setProperty('--x', '1')", errors: [{ messageId: 'style' }] },
+    { code: "Object.assign(el.style, { left: '4px' })", errors: [{ messageId: 'style' }] },
+    { code: "el.setAttribute('style', 'left: 4px')", errors: [{ messageId: 'style' }] },
+    { code: "h('p', { style: 'color: red' }, text)", errors: [{ messageId: 'style' }] },
+  ],
+})
+
 const css = (/** @type {string} */ body) => `export const css = String.raw\`${body}\``
 
 tester.run('no-colour-literals', rules['no-colour-literals'], {

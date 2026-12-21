@@ -1,0 +1,39 @@
+# Candidate visual baselines, started by hand (tools/testing/README.md, "Fonts and visual
+# snapshots"): renders one spec's visual tests with the Chromium CI pins, writing every snapshot,
+# and uploads them for the human to review. Nothing is committed here; approved snapshots are
+# committed afterwards.
+name: Candidate baselines
+
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: A spec with visual tests, such as packages/ui/test/kit-controls.spec.js
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    # The same image as CI, where Playwright 1.56 installs its pinned browsers.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/ci/baselines.js
+        env:
+          SPEC: ${{ inputs.spec }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-baselines
+          path: ${{ inputs.spec }}-snapshots/
+          if-no-files-found: error
+          retention-days: 7

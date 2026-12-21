@@ -1,5 +1,6 @@
+// @ts-check
 /**
- * <strata-palette>: the command palette (spec §9, Ctrl+K). Three modes:
+ * <strata-palette>: the command palette (spec §10, Ctrl+K). Three modes:
  *   commands  every shell action, with its shortcut;
  *   add       a component or library system to add (after dragging a connection into empty
  *             space, the new node is also connected);
@@ -121,7 +122,7 @@ li kbd { font: var(--st-mono); font-size: 11px; color: var(--st-muted); border: 
           : 'Enter goes to the node.'
     this.setAttribute('open', '')
     this.#renderList()
-    requestAnimationFrame(() => this.#input.focus())
+    this.frame(() => this.#input.focus())
   }
 
   close() {
@@ -298,7 +299,7 @@ li kbd { font: var(--st-mono); font-size: 11px; color: var(--st-muted); border: 
     const strata = /** @type {any} */ (this.strata)
     const shell = /** @type {any} */ (this.shell)
     if (strata.project.nav.current.id !== node.system.id) strata.nav.enter(node.system)
-    setTimeout(
+    this.later(
       () => {
         shell.select([node.id])
         shell.canvas?.graph?.zoomTo([node.id], { animate: !shell.reducedMotion })

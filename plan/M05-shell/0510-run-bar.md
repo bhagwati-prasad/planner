@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0506](../M05-shell/0506-canvas-adapter.md), [0417](../M04-simulation-core/0417-facade-sim.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0506](../M05-shell/0506-canvas-adapter.md), [0417](../M04-simulation-core/0417-facade-sim.md), [0515](../M05-shell/0515-kit-select.md) |
 
 ## Read first
 

@@ -1,0 +1,30 @@
+# 0515 UI kit: select, combobox, unit dropdown and icon button
+
+| Milestone | Release | Status | Depends on |
+| --- | --- | --- | --- |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504](../M05-shell/0504-kit-containers.md), [0514](../M05-shell/0514-icons.md) |
+
+## Read first
+
+- [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components (`strata-icon-button`, `strata-select`, `strata-combobox`, `strata-tooltip`, `strata-popover`), Unit input
+
+## Goal
+
+`strata-select` and `strata-combobox` (single, multiple and searchable, with keyboard type-ahead, options with an icon and secondary text where useful), in 0504's popover; the unit dropdown of 0503's unit input, when alternatives exist (ms, s, min); and `strata-icon-button` (ghost or secondary, square, active toggles on accent-subtle), with 0514's icons and 0504's tooltip. Split from 0503 by the human, because these need 0504's popover and tooltip and 0514's icons.
+
+## Tests to write first
+
+Write these tests first, in `packages/ui/test/kit-select.spec.js`. Run them and confirm each one fails for the reason it describes, not because of a syntax error or a missing file. Only then write the implementation.
+
+- [ ] Each control matches its visual snapshots in light, dark and contrast themes
+- [ ] Each control is fully keyboard-operable, type-ahead included, and passes axe with no serious violations
+- [ ] Choosing another unit in a millisecond unit input's dropdown keeps the stored value in milliseconds
+- [ ] An icon button has an accessible name, and its tooltip shows its shortcut
+
+## Done when
+
+- [ ] Every test above passes, and no test was weakened, skipped or deleted to get there
+- [ ] `npm run check` passes
+- [ ] New or changed public APIs have JSDoc, and facade methods have help metadata
+- [ ] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
+- [ ] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
