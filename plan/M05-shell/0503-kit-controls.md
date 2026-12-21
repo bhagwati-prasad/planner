@@ -7,7 +7,7 @@
 ## Read first
 
 - [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components, Unit input
-- [ADR 0028 Control visuals and tokens for the kit](../../docs/adr/0028-control-visuals-and-tokens-for-the-kit.md): proposed; the human decides it before the controls are built
+- [ADR 0028 Control visuals and tokens for the kit](../../docs/adr/0028-control-visuals-and-tokens-for-the-kit.md): accepted; the controls follow it
 
 ## Goal
 

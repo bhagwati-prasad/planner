@@ -1,6 +1,6 @@
 # 0028 Control visuals and tokens for the kit
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-21
 
 ## Context and problem
@@ -51,7 +51,7 @@ Contrast figures below are computed from `packages/ui/src/tokens.js`, in the ord
 
 ## Decision outcome
 
-Pending the human's decision. Proposed: option 1, as the table gives it.
+Chosen option: 1, as the table gives it, decided by the human on 2026-12-21.
 
 ## Consequences
 
