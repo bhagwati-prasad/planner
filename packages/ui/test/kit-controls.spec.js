@@ -235,3 +235,17 @@ test('a slider moves by a step, by ten with Shift or Page keys, to its ends with
   await page.keyboard.press('ArrowRight')
   await expect(stepped).toHaveAttribute('aria-valuenow', '4')
 })
+
+// Visual snapshots (design system §7, ADR 0028): in Chromium only, compared at 0.1%. Baselines
+// come from CI's Chromium through the Candidate baselines workflow, once the human approves them.
+for (const theme of THEMES)
+  for (const tag of CONTROLS)
+    test(
+      `${tag} matches its visual snapshot in the ${theme.name} theme`,
+      { tag: '@visual' },
+      async ({ page }) => {
+        await open(page, theme)
+        expect(await show(page, tag)).toEqual([])
+        await expect(page.locator('#host .gallery')).toHaveScreenshot(`${tag}-${theme.name}.png`)
+      }
+    )
