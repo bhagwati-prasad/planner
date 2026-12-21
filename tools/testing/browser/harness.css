@@ -3,7 +3,21 @@ body {
   margin: 0;
   padding: 0;
 }
+/* The page takes the theme's canvas, once an element puts the tokens on the document, so dark
+   themes are not checked against a white page. */
+body {
+  background: var(--st-color-bg-canvas);
+  color: var(--st-color-text-primary);
+}
 #host {
   width: 1000px;
   height: 700px;
+}
+/* Galleries of kit controls (packages/ui/test/kit-fixtures.js), on the theme's surface. */
+.gallery {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  width: max-content;
+  background: var(--st-color-bg-surface);
 }
