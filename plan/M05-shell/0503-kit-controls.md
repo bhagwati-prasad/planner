@@ -10,7 +10,7 @@
 
 ## Goal
 
-Button, icon button, input, unit input, select and combobox, checkbox, switch, segmented control and slider. The distribution input is [0513](../M05-shell/0513-distribution-input.md), split out by the human because its expanded form needs 0504's popover.
+Button, input, unit input (its unit typed, such as `2s`), checkbox, switch, segmented control and slider. The human split the rest out: the select, the combobox, the unit input's dropdown and the icon button are [0515](../M05-shell/0515-kit-select.md), after 0504's popover and tooltip and [0514](../M05-shell/0514-icons.md)'s icons, and the distribution input is [0513](../M05-shell/0513-distribution-input.md).
 
 ## Tests to write first
 
