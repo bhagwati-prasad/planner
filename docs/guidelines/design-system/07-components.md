@@ -26,6 +26,21 @@ Every component is a `strata-*` custom element styled only with tokens. The tabl
 | `strata-skeleton`, `strata-progress` | Inline, bar | Skeletons for content over 300 ms; progress bars for runs and exports |
 | `strata-avatar` | 20, 24, 32 px | Identity colour and initials; presence ring in R4 |
 
+## Control states and looks
+
+These follow [ADR 0028](../../adr/0028-control-visuals-and-tokens-for-the-kit.md); its table gives the contrast of each.
+
+- **Sizes.** Buttons take `size` sm, md or lg: 24, 28 (default) or 32 px (`--st-control-large`). Touch density raises every control to 36 px.
+- **Focus.** A 2 px `--st-color-focus` ring with a 2 px offset on `:focus-visible`, on the page around the control, never on its fill.
+- **Hover and pressed.** Primary: `--st-color-accent-hover`, pressed the same. Secondary: hover border `--st-color-border-strong`, pressed fill `--st-color-bg-subtle`. Ghost: hover and pressed fill `--st-color-bg-subtle`. Danger: fill `--st-color-danger-text`, hover `--st-color-danger-hover`, label `--st-color-text-on-accent`. Transitions take `--st-duration-fast`.
+- **Disabled.** `aria-disabled`, never the native `disabled`, so the control stays focusable and gives its reason (a `reason` attribute: its tooltip, and its `title` until tooltips exist). The label turns `--st-color-text-tertiary` and the outline `--st-color-border-default`; no opacity. Activation is ignored.
+- **Fields.** `--st-color-bg-surface` fill, `--st-color-border-control` outline at `--st-stroke-control`, `--st-radius-sm`; hover border `--st-color-border-strong`. Invalid: a `--st-color-danger-text` border and message below, with the danger icon.
+- **Checkbox.** A 16 px box in a 24 px hit area, `--st-radius-sm`. Checked: accent fill with a 2 px check mark in `--st-color-text-on-accent`; mixed: the same with a dash. Space toggles.
+- **Switch.** A 28 x 16 px track, `--st-radius-full`, with a 12 px thumb: off, a subtle track and a `--st-color-text-secondary` thumb at the start; on, an accent track and a `--st-color-text-on-accent` thumb at the end. The thumb moves over `--st-duration-base`, at once under reduced motion. Space and Enter toggle.
+- **Segmented control.** A `--st-color-bg-subtle` track, `--st-radius-md`, 2 px padding; segments `--st-radius-sm`. The selected segment has an accent-subtle fill and an accent label at weight 600. It is a radio group: Tab enters at the selected segment, and the arrows move and select.
+- **Slider.** A 2 px `--st-color-border-control` track filled to the value in accent, and a 12 px thumb with a surface fill and a 2 px accent ring; stepped sliders show 1 x 6 px ticks. Arrows move one step, Shift+Arrow and Page Up or Down ten, Home and End the ends. It carries a unit input for exact values.
+- **Keys.** A control keeps the keys it handles from the app's shortcuts.
+
 ## Property grid (`strata-property-grid`)
 
 The inspector's main surface, and the most-used component after the canvas.
@@ -47,7 +62,7 @@ The inspector's main surface, and the most-used component after the canvas.
 
 ## Unit input (`strata-unit-input`)
 
-Numbers are always entered with a unit. The unit sits inside the field and becomes a dropdown when alternatives exist (ms, s, min). Typing `2s` into a millisecond field converts it to 2,000 ms. The stored value is always canonical (Engineering Guidelines §8).
+Numbers are always entered with a unit. The unit sits inside the field and becomes a dropdown when alternatives exist (ms, s, min). Typing `2s` into a millisecond field converts it to 2,000 ms: the field shows `2,000` beside `ms` and stores 2000. A bare number takes the field's unit, and Up and Down step it by 1 in that unit, Shift by 10. The stored value is always canonical (Engineering Guidelines §8).
 
 ## Distribution input (`strata-distribution-input`)
 

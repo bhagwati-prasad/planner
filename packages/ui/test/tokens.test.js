@@ -5,7 +5,7 @@
 // included, in the contrast themes. tools/tokens/test checks that the files match tokens.json.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { THEMES } from '../src/tokens.js'
+import { BASE, THEMES } from '../src/tokens.js'
 
 /** The relative luminance of a #RRGGBB colour (WCAG 2.2). @param {string} hex */
 function luminance(hex) {
@@ -59,7 +59,10 @@ function pairings(high) {
     ['color-text-on-accent', 'color-accent-hover', 'text'],
     ['color-text-primary', 'color-accent-subtle', 'text'],
     ['color-accent', 'color-accent-subtle', 'text'],
-    ['color-paper-text', 'color-paper-bg', 'text']
+    ['color-paper-text', 'color-paper-bg', 'text'],
+    // The danger button (ADR 0028): its label on its fill, at rest and hovered.
+    ['color-text-on-accent', 'color-danger-text', 'text'],
+    ['color-text-on-accent', 'color-danger-hover', 'text']
   )
   for (const status of ['success', 'warning', 'danger', 'info'])
     out.push([`color-${status}-text`, `color-${status}-bg`, 'text'])
@@ -85,4 +88,20 @@ describe('design tokens', () => {
       })
       assert.deepEqual(failures, [])
     })
+
+  it('has the control tokens of ADR 0028: a 32 px size, and outlines 2 px wide in the contrast themes', () => {
+    assert.equal(/** @type {Record<string, string>} */ (BASE)['control-large'], '32px')
+    const stroke = Object.fromEntries(
+      Object.entries(THEMES).map(([name, values]) => [
+        name,
+        /** @type {Record<string, string>} */ (values)['stroke-control'],
+      ])
+    )
+    assert.deepEqual(stroke, {
+      light: '1px',
+      dark: '1px',
+      'contrast-light': '2px',
+      'contrast-dark': '2px',
+    })
+  })
 })

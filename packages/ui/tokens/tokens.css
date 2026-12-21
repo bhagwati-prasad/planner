@@ -42,6 +42,7 @@
   --st-space-12: 64px;
   --st-control-compact: 24px;
   --st-control-standard: 28px;
+  --st-control-large: 32px;
   --st-control-touch: 36px;
   --st-stroke-hairline: 1px;
   --st-stroke-connector: 1.5px;
@@ -110,6 +111,8 @@
   --st-color-danger-text: #b42335;
   --st-color-danger-fill: #d0394b;
   --st-color-danger-bg: #fbe7e9;
+  --st-color-danger-hover: #8a1627;
+  --st-stroke-control: 1px;
   --st-color-info-text: #0b6e99;
   --st-color-info-fill: #1c8cc0;
   --st-color-info-bg: #e3f2f9;
@@ -167,6 +170,8 @@
   --st-color-danger-text: #f0808c;
   --st-color-danger-fill: #d0394b;
   --st-color-danger-bg: #3a1519;
+  --st-color-danger-hover: #f7aab2;
+  --st-stroke-control: 1px;
   --st-color-info-text: #6cc0e8;
   --st-color-info-fill: #1c8cc0;
   --st-color-info-bg: #0f2a38;
@@ -225,6 +230,8 @@
     --st-color-danger-text: #f0808c;
     --st-color-danger-fill: #d0394b;
     --st-color-danger-bg: #3a1519;
+    --st-color-danger-hover: #f7aab2;
+    --st-stroke-control: 1px;
     --st-color-info-text: #6cc0e8;
     --st-color-info-fill: #1c8cc0;
     --st-color-info-bg: #0f2a38;
@@ -283,6 +290,8 @@
   --st-color-danger-text: #8a1627;
   --st-color-danger-fill: #d0394b;
   --st-color-danger-bg: #fbe7e9;
+  --st-color-danger-hover: #6e1120;
+  --st-stroke-control: 2px;
   --st-color-info-text: #074c6b;
   --st-color-info-fill: #1c8cc0;
   --st-color-info-bg: #e3f2f9;
@@ -341,6 +350,8 @@
     --st-color-danger-text: #f7aab2;
     --st-color-danger-fill: #d0394b;
     --st-color-danger-bg: #3a1519;
+    --st-color-danger-hover: #fbd0d4;
+    --st-stroke-control: 2px;
     --st-color-info-text: #a3d9f2;
     --st-color-info-fill: #1c8cc0;
     --st-color-info-bg: #0f2a38;

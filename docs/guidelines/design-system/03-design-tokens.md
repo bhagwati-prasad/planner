@@ -83,7 +83,7 @@ The dark tertiary text is `#8D97A6`, one step lighter than Basalt 400, so it rea
 
 ## Status colours
 
-Status colour always travels with an icon and words. Colour alone never carries meaning.
+Status colour always travels with an icon and words. Colour alone never carries meaning. A danger button fills with the danger text colour, and its hover with `--st-color-danger-hover` (`#8A1627` / `#F7AAB2`, and `#6E1120` / `#FBD0D4` in the contrast themes), so its label passes 4.5:1, and 7:1 in the contrast themes; the fill colour reaches only 3.77:1 under a dark label ([ADR 0028](../../adr/0028-control-visuals-and-tokens-for-the-kit.md)).
 
 | Status | Text and icon (light / dark) | Fill | Background (light / dark) | Icon |
 | --- | --- | --- | --- | --- |
@@ -141,8 +141,8 @@ Stratum bands mark nesting depth. They appear only as thin bands, layered node e
 | Token family | Values |
 | --- | --- |
 | Space (4 px base) | 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64 px as `--st-space-0` to `--st-space-12` |
-| Control height | 24 px compact, 28 px standard (default), 36 px touch |
-| Stroke | 1 px hairline, 1.5 px connectors, 2 px selection and focus |
+| Control height | 24 px compact, 28 px standard (default), 32 px large (`--st-control-large`, for large buttons), 36 px touch |
+| Stroke | 1 px hairline, 1.5 px connectors, 2 px selection and focus; control outlines use `--st-stroke-control`, 1 px, and 2 px in the contrast themes ([ADR 0028](../../adr/0028-control-visuals-and-tokens-for-the-kit.md)) |
 
 Radius follows hierarchy, so nested elements never share one radius:
 
