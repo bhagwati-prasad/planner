@@ -334,6 +334,19 @@ describe('licence check', () => {
     ])
   })
 
+  it('passes an MPL-2.0 development dependency, such as axe-core, and fails one that ships (ADR 0027)', () => {
+    const fixture = tree({
+      ...d3,
+      'package-lock.json': lock({
+        'node_modules/axe-core': { version: '4.14.1', license: 'MPL-2.0', dev: true },
+        'node_modules/shipped': { version: '1.0.0', license: 'MPL-2.0' },
+      }),
+    })
+    assert.deepEqual(checkLicences({ root: fixture.root }).problems, [
+      'shipped@1.0.0 is MPL-2.0, which is allowed only for development dependencies',
+    ])
+  })
+
   it('fails vendored code without its licence or with a different one', () => {
     const fixture = tree({
       'package-lock.json': lock({}),

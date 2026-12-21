@@ -40,4 +40,4 @@ Core, facade and the non-UI packages: task 0118 took them to 250.7 KB of the 250
 
 ## Licences
 
-`licence.js` checks what comes from elsewhere; Strata's own code is proprietary (eng §1). Every package in `package-lock.json` must declare a licence on the permissive allow-list in `licence.js` (for an SPDX `OR`, one side is enough). Every folder in `vendor/` must be a library eng §16 approves (D3, Three.js, IBM Plex) and hold a licence file with the licence eng §1 names: ISC, MIT and OFL-1.1.
+`licence.js` checks what comes from elsewhere; Strata's own code is proprietary (eng §1). Every package in `package-lock.json` must declare a licence on the permissive allow-list in `licence.js` (for an SPDX `OR`, one side is enough). A development dependency, which never ships, may also carry a licence in `DEV_ONLY`: MPL-2.0, for axe-core, which the accessibility tests run ([ADR 0027](../../docs/adr/0027-mpl-licence-for-development-dependencies.md)). Every folder in `vendor/` must be a library eng §16 approves (D3, Three.js, IBM Plex) and hold a licence file with the licence eng §1 names: ISC, MIT and OFL-1.1.
