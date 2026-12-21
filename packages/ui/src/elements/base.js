@@ -204,6 +204,11 @@ export class StrataElement extends HTMLElement {
    * it is put in the page they go through the accessors, in this order.
    */
   static properties = ['shell', 'strata']
+  /**
+   * Whether the element works without the facade and the shell, as a kit control does: it then
+   * subscribes and renders as soon as it is in the page, and `subscribe` gets them if it has them.
+   */
+  static standalone = false
 
   constructor() {
     super()
@@ -320,11 +325,17 @@ export class StrataElement extends HTMLElement {
     this.#doc = this.ownerDocument
   }
 
-  /** Subscribes and renders once the element is in the page with both `strata` and `shell`. */
+  /**
+   * Subscribes and renders once the element is in the page with both `strata` and `shell`, or at
+   * once if it is standalone.
+   */
   #start() {
-    if (this.#live || !this.isConnected || !this.#strata || !this.#shell) return
+    if (this.#live || !this.isConnected) return
+    if (!this.#ctor.standalone && (!this.#strata || !this.#shell)) return
     this.#live = true
-    for (const off of this.subscribe(this.#strata, this.#shell) ?? []) this.cleanup(off)
+    const strata = /** @type {import('../../../facade/src/index.js').Strata} */ (this.#strata)
+    const shell = /** @type {import('./shell.js').Shell} */ (this.#shell)
+    for (const off of this.subscribe(strata, shell) ?? []) this.cleanup(off)
     this.update()
   }
 

@@ -191,6 +191,36 @@ test('no element sets a style attribute, so the served CSP needs no unsafe-inlin
   })
 })
 
+test('an element that needs no facade, such as a kit control, renders once it is in the page', async ({
+  page,
+}) => {
+  await open(page)
+  const result = await page.evaluate(async fixtures => {
+    const f = await import(fixtures)
+    const counts = { subscribed: 0, released: 0 }
+    f.ui.define(
+      'test-standalone',
+      class extends f.ui.StrataElement {
+        static standalone = true
+        subscribe() {
+          counts.subscribed++
+          return [() => counts.released++]
+        }
+        update() {
+          this.content.textContent = 'Ready'
+        }
+      }
+    )
+    const el = /** @type {any} */ (document.createElement('test-standalone'))
+    const before = el.shadowRoot.textContent
+    document.getElementById('host')?.append(el)
+    const shown = el.shadowRoot.textContent
+    el.remove()
+    return { before, shown, ...counts }
+  }, FIXTURES)
+  expect(result).toEqual({ before: '', shown: 'Ready', subscribed: 1, released: 1 })
+})
+
 test('h() refuses a style attribute', async ({ page }) => {
   await open(page)
   const code = await page.evaluate(async fixtures => {
