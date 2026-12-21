@@ -8,7 +8,7 @@ import { test, expect, HARNESS } from '../../../tools/testing/playwright.js'
 import { RECORD_VIOLATIONS, strictCsp } from '../../../tools/testing/csp.js'
 import { AXE_SCRIPT, seriousViolations } from '../../../tools/testing/axe.js'
 
-const KIT = '/packages/ui/src/kit/index.js'
+const KIT = '/packages/ui/src/elements/kit/index.js'
 const FIXTURES = '/packages/ui/test/kit-fixtures.js'
 const CONTROLS = [
   'strata-button',

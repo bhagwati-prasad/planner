@@ -7,7 +7,7 @@
  *
  *   <strata-checkbox checked>Retry on failure</strata-checkbox>
  */
-import { define } from '../elements/base.js'
+import { define } from '../base.js'
 import { KitControl } from './control.js'
 
 const CHECKBOX_CSS = `

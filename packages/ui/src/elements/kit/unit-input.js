@@ -9,8 +9,8 @@
  *
  *   <strata-unit-input label="Timeout" quantity="duration" unit="ms" value="2000"></strata-unit-input>
  */
-import { parseQuantity } from '../../../facade/src/index.js'
-import { define } from '../elements/base.js'
+import { parseQuantity } from '../../../../facade/src/index.js'
+import { define } from '../base.js'
 import { KitControl } from './control.js'
 import { FIELD_CSS, FIELD_TEMPLATE } from './input.js'
 

@@ -8,7 +8,7 @@
  *
  *   <strata-slider label="Timeout" quantity="duration" unit="ms" min="0" max="1000" step="10" value="250"></strata-slider>
  */
-import { define, fill, h } from '../elements/base.js'
+import { define, fill, h } from '../base.js'
 import { KitControl } from './control.js'
 import './input.js'
 import './unit-input.js'

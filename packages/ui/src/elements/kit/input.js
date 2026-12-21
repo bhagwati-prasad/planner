@@ -7,7 +7,7 @@
  *   <strata-input label="Name" value="Orders API"></strata-input>
  *   <strata-input label="Replicas" type="number" value="3" unit="pods"></strata-input>
  */
-import { define } from '../elements/base.js'
+import { define } from '../base.js'
 import { KitControl } from './control.js'
 
 /** The field every text control shares: the input's look, its unit and its message. */

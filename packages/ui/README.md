@@ -17,7 +17,7 @@ Every element of the shell extends `StrataElement` (`src/elements/base.js`, eng 
 
 ## Kit
 
-`src/kit/` holds the UI kit's controls (task 0503, design system §7, [ADR 0028](../../docs/adr/0028-control-visuals-and-tokens-for-the-kit.md)): `<strata-button>`, `<strata-input>`, `<strata-unit-input>`, `<strata-checkbox>`, `<strata-switch>`, `<strata-segmented>` and `<strata-slider>`. Import `src/kit/index.js` to define them; the app's shell starts using them in 0505. Each extends `KitControl` (`src/kit/control.js`), a standalone `StrataElement` that needs neither the facade nor the shell, and each:
+`src/elements/kit/` holds the UI kit's controls (task 0503, design system §7, [ADR 0028](../../docs/adr/0028-control-visuals-and-tokens-for-the-kit.md)): `<strata-button>`, `<strata-input>`, `<strata-unit-input>`, `<strata-checkbox>`, `<strata-switch>`, `<strata-segmented>` and `<strata-slider>`. Import `src/elements/kit/index.js` to define them; the app's shell starts using them in 0505. Each extends `KitControl` (`src/elements/kit/control.js`), a standalone `StrataElement` that needs neither the facade nor the shell, and each:
 
 - takes its settings as attributes (`variant`, `size`, `label`, `value`, `quantity`, `unit`, `min`, `max`, `step` and so on) and its value as the `value` property, or `checked` for the checkbox and switch;
 - reports the value it commits as `strata:value-changed`, with `{ value }` as its detail, bubbling out of its shadow root;

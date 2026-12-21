@@ -8,7 +8,7 @@
  *   <strata-button variant="primary">Run scenario</strata-button>
  *   <strata-button disabled reason="Nothing to run yet">Run</strata-button>
  */
-import { define } from '../elements/base.js'
+import { define } from '../base.js'
 import { KitControl } from './control.js'
 
 const BUTTON_CSS = `

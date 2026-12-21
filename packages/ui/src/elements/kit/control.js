@@ -6,7 +6,7 @@
  * activation and gives its reason; the keys a control handles never reach the app's shortcuts
  * (design system §9); and its focus ring is the design system's, on `:focus-visible`.
  */
-import { StrataElement } from '../elements/base.js'
+import { StrataElement } from '../base.js'
 
 /** Styles every control shares: its text, and the focus ring of design system §10. */
 export const CONTROL_CSS = `

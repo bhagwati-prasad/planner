@@ -10,7 +10,7 @@
  *     <option value="deployment">Deployment</option>
  *   </strata-segmented>
  */
-import { define, fill, h } from '../elements/base.js'
+import { define, fill, h } from '../base.js'
 import { KitControl } from './control.js'
 
 const SEGMENTED_CSS = `

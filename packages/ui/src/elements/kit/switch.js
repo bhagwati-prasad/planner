@@ -7,7 +7,7 @@
  *
  *   <strata-switch checked>Snap to grid</strata-switch>
  */
-import { define } from '../elements/base.js'
+import { define } from '../base.js'
 import { ToggleControl } from './checkbox.js'
 
 const SWITCH_CSS = `
