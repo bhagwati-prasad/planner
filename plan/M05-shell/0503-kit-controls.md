@@ -6,11 +6,11 @@
 
 ## Read first
 
-- [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components, Unit input, Distribution input
+- [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components, Unit input
 
 ## Goal
 
-Button, icon button, input, unit input, distribution input, select and combobox, checkbox, switch, segmented control and slider.
+Button, icon button, input, unit input, select and combobox, checkbox, switch, segmented control and slider. The distribution input is [0513](../M05-shell/0513-distribution-input.md), split out by the human because its expanded form needs 0504's popover.
 
 ## Tests to write first
 

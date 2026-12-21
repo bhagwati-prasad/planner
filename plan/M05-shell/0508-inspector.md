@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0506](../M05-shell/0506-canvas-adapter.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0506](../M05-shell/0506-canvas-adapter.md), [0513](../M05-shell/0513-distribution-input.md) |
 
 ## Read first
 
