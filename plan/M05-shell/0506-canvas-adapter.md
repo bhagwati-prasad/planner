@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0505](../M05-shell/0505-app-shell.md), [0208](../M02-strata-graph/0208-overlays-export.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0505](../M05-shell/0505-app-shell.md), [0208](../M02-strata-graph/0208-overlays-export.md), [0504c](../M05-shell/0504c-kit-menu-toast.md), [0504d](../M05-shell/0504d-kit-tree-table.md) |
 
 ## Read first
 
