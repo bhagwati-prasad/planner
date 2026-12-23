@@ -8,6 +8,7 @@
 
 - [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components (`strata-popover`, `strata-tooltip`)
 - [Design system §3 Design tokens](../../docs/guidelines/design-system/03-design-tokens.md): elevation, radius and layers
+- [ADR 0029 Overlays in the top layer](../../docs/adr/0029-overlays-in-the-top-layer.md): proposed; the human decides it before the task builds
 - [ADR 0028 Control visuals and tokens for the kit](../../docs/adr/0028-control-visuals-and-tokens-for-the-kit.md), and 0503's `packages/ui/src/elements/kit/`
 
 ## Goal
@@ -16,7 +17,7 @@ The overlay machinery every later overlay uses, and its first two overlays. `kit
 
 ## Before it starts
 
-- **ADR**, which the human decides before the snapshots. It sets one layering rule for every overlay, which also binds 0504b's dialog, 0504c's menus and toasts, 0515's listbox and 0513's popover: either the top layer (the `popover` attribute and `dialog.showModal()`), or one overlay host using design system §3's `--st-z-*` tokens. It also settles:
+- **[ADR 0029](../../docs/adr/0029-overlays-in-the-top-layer.md)**, which the human decides before the snapshots. It sets one layering rule for every overlay, which also binds 0504b's dialog, 0504c's menus and toasts, 0515's listbox and 0513's popover: either the top layer (the `popover` attribute and `dialog.showModal()`), or one overlay host using design system §3's `--st-z-*` tokens. It also settles:
   - the popover's padding, sizes, gap, arrow, flip and shift, scrolling, initial focus, Tab out and default role;
   - the tooltip's inverted colours, which have no tokens yet, and its shortcut's look;
   - the tooltip's behaviour, including a hide delay, neighbouring anchors, touch, and how its description crosses shadow roots.
