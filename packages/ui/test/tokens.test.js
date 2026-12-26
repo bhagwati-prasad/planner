@@ -52,6 +52,7 @@ function pairings(high) {
         'color-border-default',
         'color-border-control',
         'color-border-strong',
+        'color-border-raised',
       ])
         out.push([fg, bg, 'graphic'])
   out.push(
@@ -62,7 +63,10 @@ function pairings(high) {
     ['color-paper-text', 'color-paper-bg', 'text'],
     // The danger button (ADR 0028): its label on its fill, at rest and hovered.
     ['color-text-on-accent', 'color-danger-text', 'text'],
-    ['color-text-on-accent', 'color-danger-hover', 'text']
+    ['color-text-on-accent', 'color-danger-hover', 'text'],
+    // The tooltip (ADR 0029): its text and its shortcut on its inverted fill.
+    ['color-text-inverse', 'color-bg-inverse', 'text'],
+    ['color-text-inverse-secondary', 'color-bg-inverse', 'text']
   )
   for (const status of ['success', 'warning', 'danger', 'info'])
     out.push([`color-${status}-text`, `color-${status}-bg`, 'text'])

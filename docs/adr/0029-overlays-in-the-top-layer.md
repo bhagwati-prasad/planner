@@ -1,6 +1,6 @@
 # 0029 Overlays in the top layer, placed by the kit, with tooltips in their anchors' trees
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-23
 
 ## Context and problem
@@ -74,7 +74,7 @@ A prototype with these values on a real `strata-button`, shown as a `popover="ma
 
 ## Decision outcome
 
-Pending the human's decision. Proposed: option 1, as the table gives it.
+Chosen option: 1, as the table gives it, decided by the human on 2026-12-26. The human also approved rewriting the two 0503 assertions that check a disabled reason as a title.
 
 ## Consequences
 

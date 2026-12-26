@@ -8,7 +8,7 @@
 
 - [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components (`strata-popover`, `strata-tooltip`)
 - [Design system §3 Design tokens](../../docs/guidelines/design-system/03-design-tokens.md): elevation, radius and layers
-- [ADR 0029 Overlays in the top layer](../../docs/adr/0029-overlays-in-the-top-layer.md): proposed; the human decides it before the task builds
+- [ADR 0029 Overlays in the top layer](../../docs/adr/0029-overlays-in-the-top-layer.md): accepted; the task follows it
 - [ADR 0028 Control visuals and tokens for the kit](../../docs/adr/0028-control-visuals-and-tokens-for-the-kit.md), and 0503's `packages/ui/src/elements/kit/`
 
 ## Goal
@@ -21,7 +21,7 @@ The overlay machinery every later overlay uses, and its first two overlays. `kit
   - the popover's padding, sizes, gap, arrow, flip and shift, scrolling, initial focus, Tab out and default role;
   - the tooltip's inverted colours, which have no tokens yet, and its shortcut's look;
   - the tooltip's behaviour, including a hide delay, neighbouring anchors, touch, and how its description crosses shadow roots.
-- **The human approves** rewriting two passing 0503 assertions that check a disabled reason as a title into tooltip-and-description checks: `kit-controls.spec.js`, on the disabled button, and `kit-behaviour.spec.js`, on the slider's exact field. The check that a control keeps a title the page gave it stays.
+- **The human approved** (2026-12-26) rewriting two passing 0503 assertions that check a disabled reason as a title into tooltip-and-description checks: `kit-controls.spec.js`, on the disabled button, and `kit-behaviour.spec.js`, on the slider's exact field. The check that a control keeps a title the page gave it stays.
 - The human approves the candidates the Candidate baselines workflow renders with CI's Chromium, as in 0503.
 
 ## Tests to write first
