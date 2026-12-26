@@ -35,12 +35,13 @@ BUTTON_TEMPLATE.innerHTML =
 export class StrataButton extends KitControl {
   static css = BUTTON_CSS
   static template = BUTTON_TEMPLATE
-  static observedAttributes = ['disabled', 'reason', 'variant', 'size']
+  static observedAttributes = ['disabled', 'reason', 'title', 'variant', 'size']
 
   subscribe() {
     const button = this.content
-    // Disabled, a press goes no further than the button, so the page's listeners never see it.
-    this.listen(button, 'click', event => {
+    // Disabled, a press goes no further than the control, on the button or on its reason's
+    // tooltip, so the page's listeners never see it.
+    this.listen(/** @type {ShadowRoot} */ (this.shadowRoot), 'click', event => {
       if (!this.disabled) return
       event.preventDefault()
       event.stopImmediatePropagation()

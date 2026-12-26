@@ -52,7 +52,9 @@ test('a button is activated with Enter and Space, and a disabled one stays focus
   await page.keyboard.press('Tab')
   await expect(disabled).toBeFocused()
   await expect(disabled).toHaveAttribute('aria-disabled', 'true')
-  await expect(disabled).toHaveAttribute('title', 'Nothing to run yet')
+  // Its reason is its tooltip and accessible description, not a title (ADR 0029).
+  await expect(disabled).toHaveAccessibleDescription('Nothing to run yet')
+  await expect(disabled).not.toHaveAttribute('title')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Space')
   await disabled.click({ force: true })

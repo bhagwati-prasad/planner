@@ -376,10 +376,10 @@ test('a disabled slider gives its reason on its exact field too', async ({ page 
     disabled: '',
     reason: 'Only while paused',
   })
-  await expect(page.getByRole('spinbutton', { name: 'Level' })).toHaveAttribute(
-    'title',
-    'Only while paused'
-  )
+  // As its tooltip and accessible description, not a title (ADR 0029).
+  const field = page.getByRole('spinbutton', { name: 'Level' })
+  await expect(field).toHaveAccessibleDescription('Only while paused')
+  await expect(field).not.toHaveAttribute('title')
 })
 
 for (const theme of THEMES)

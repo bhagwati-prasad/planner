@@ -47,6 +47,7 @@ export class StrataSlider extends KitControl {
   static observedAttributes = [
     'disabled',
     'reason',
+    'title',
     'label',
     'min',
     'max',

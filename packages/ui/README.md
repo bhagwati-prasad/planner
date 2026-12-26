@@ -21,10 +21,16 @@ Every element of the shell extends `StrataElement` (`src/elements/base.js`, eng 
 
 - takes its settings as attributes (`variant`, `size`, `label`, `value`, `quantity`, `unit`, `min`, `max`, `step` and so on) and its value as the `value` property, or `checked` for the checkbox and switch;
 - reports the value it commits as `strata:value-changed`, with `{ value }` as its detail, bubbling out of its shadow root;
-- with `disabled`, stays focusable and visible, ignores activation, and shows its `reason` as its tooltip;
+- with `disabled`, stays focusable and visible, ignores activation, and gives its `reason` as its tooltip and accessible description, never a `title`;
 - keeps the keys it handles from the app's shortcuts (design system §9).
 
 The unit input stores canonical values (eng §8): it reads what is typed with the facade's `parseQuantity`, so `2s` in a millisecond field stores 2000 and shows `2,000 ms`. The select, combobox, unit dropdown and icon button are task 0515, the icons 0514 and the distribution input 0513.
+
+The kit's overlays (task 0504a, [ADR 0029](../../docs/adr/0029-overlays-in-the-top-layer.md)) stay in the tree where the page puts them and render in the browser's top layer, so no panel clips them:
+
+- `<strata-popover for="id" label="…">` is a non-modal dialog opened by clicks on the element in its own tree whose id is `for`, below it or above it when there is no room. It has `open`, `show()`, `hide()` and `toggle()`; it takes focus, and closes on Escape, a press outside it or focus leaving it, giving focus back to its trigger. Popovers nest.
+- `<strata-tooltip for="id" shortcut="Ctrl+S">` describes its anchor, or the element given as `anchor`: shown after 500 ms of hover or at once on keyboard focus, hidden 100 ms after, or on Escape. It is always the anchor's accessible description. A page's tooltip on a kit control shows the control's disabled reason in place of its text, with its shortcut.
+- `kit/layer.js` is what later overlays build on. An overlay is `{ surface, anchor, dismiss, returnTo }`, where `surface` has `popover="manual"`. `open()` and `close()` add it to and take it from the document's stack, where Escape closes the topmost and a press closes those it is outside of; `follow()` keeps it placed against its anchor with `kit/place.js`, through its own stylesheet.
 
 ## Shell config
 

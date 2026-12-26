@@ -33,7 +33,7 @@ SEGMENTED_TEMPLATE.innerHTML = '<div class="content" part="segments"></div>'
 export class StrataSegmented extends KitControl {
   static css = SEGMENTED_CSS
   static template = SEGMENTED_TEMPLATE
-  static observedAttributes = ['disabled', 'reason', 'label', 'value']
+  static observedAttributes = ['disabled', 'reason', 'title', 'label', 'value']
   static properties = ['disabled', 'reason', 'value']
   // Its segments take the focus themselves, the selected one first (a roving tab stop).
   static delegatesFocus = false
