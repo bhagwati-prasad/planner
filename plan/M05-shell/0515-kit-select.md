@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504](../M05-shell/0504-kit-containers.md), [0514](../M05-shell/0514-icons.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504a](../M05-shell/0504a-kit-overlays.md), [0514](../M05-shell/0514-icons.md) |
 
 ## Read first
 
@@ -10,7 +10,7 @@
 
 ## Goal
 
-`strata-select` and `strata-combobox` (single, multiple and searchable, with keyboard type-ahead, options with an icon and secondary text where useful), in 0504's popover; the unit dropdown of 0503's unit input, when alternatives exist (ms, s, min); and `strata-icon-button` (ghost or secondary, square, active toggles on accent-subtle), with 0514's icons and 0504's tooltip. Split from 0503 by the human, because these need 0504's popover and tooltip and 0514's icons.
+`strata-select` and `strata-combobox` (single, multiple and searchable, with keyboard type-ahead, options with an icon and secondary text where useful), in 0504a's popover; the unit dropdown of 0503's unit input, when alternatives exist (ms, s, min); and `strata-icon-button` (ghost or secondary, square, active toggles on accent-subtle), with 0514's icons and 0504a's tooltip. Split from 0503 by the human, because these need 0504's popover and tooltip and 0514's icons.
 
 ## Tests to write first
 

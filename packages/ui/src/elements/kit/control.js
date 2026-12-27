@@ -4,9 +4,12 @@
  * own, without the facade or the shell; it reports the value it commits as a
  * `strata:value-changed` event (eng §5, eng §11); a disabled control stays focusable, ignores
  * activation and gives its reason; the keys a control handles never reach the app's shortcuts
- * (design system §9); and its focus ring is the design system's, on `:focus-visible`.
+ * (design system §9); and its focus ring is the design system's, on `:focus-visible`. A disabled
+ * control's reason is a <strata-tooltip> beside its focusable part (ADR 0029).
  */
 import { StrataElement } from '../base.js'
+import { tooltipFor } from './tooltip.js'
+import { anchorReady } from './overlay.js'
 
 /** Styles every control shares: its text, and the focus ring of design system §10. */
 export const CONTROL_CSS = `
@@ -32,11 +35,13 @@ export class KitControl extends StrataElement {
   static delegatesFocus = true
   static baseCss = CONTROL_CSS
   /** @type {string[]} */
-  static observedAttributes = ['disabled', 'reason']
+  static observedAttributes = ['disabled', 'reason', 'title']
   static properties = ['disabled', 'reason']
 
-  /** @type {WeakSet<Element>} the parts whose title is the control's reason, set here */
-  #titled = new WeakSet()
+  /** @type {Element|null} the part that takes focus, once the control has rendered */
+  #part = null
+  /** @type {import('./tooltip.js').StrataTooltip|null} the reason's tooltip */
+  #tip = null
 
   /** Whether the control is disabled: it stays focusable and visible, and ignores activation. */
   get disabled() {
@@ -44,6 +49,15 @@ export class KitControl extends StrataElement {
   }
   set disabled(value) {
     this.toggleAttribute('disabled', !!value)
+  }
+
+  /**
+   * The part that takes focus and carries the control's role, where a popover it opens says it is
+   * open: the host until the control has rendered.
+   * @returns {Element}
+   */
+  get focusPart() {
+    return this.#part ?? this
   }
 
   /** Why the control is disabled, shown as its tooltip (design system §7). */
@@ -59,23 +73,41 @@ export class KitControl extends StrataElement {
    * @param {string} [name] @param {string|null} [old] @param {string|null} [value]
    */
   attributeChangedCallback(name, old, value) {
-    if (this.isConnected) this.update()
+    if (!this.isConnected) return
+    // A title matters only to the reason: rendering again would lose what is being typed.
+    if (name === 'title') {
+      if (this.#part) this.showDisabled(this.#part)
+    } else this.update()
   }
 
   /**
-   * Marks the focusable part disabled or not, with the reason as its title.
+   * Marks the focusable part disabled or not. Disabled, its reason is its tooltip and accessible
+   * description: in the tooltip the page gave the control, whose shortcut stays, or else in one of
+   * its own beside the part. A title the page gave the control with the same text stands for it.
    * @param {Element} part
    */
   showDisabled(part) {
+    const first = !this.#part
+    this.#part = part
+    // Overlays wired before the control rendered wire again, to the part that takes focus.
+    if (first) anchorReady(this)
     part.setAttribute('aria-disabled', String(this.disabled))
-    if (this.disabled && this.reason) {
-      part.setAttribute('title', this.reason)
-      this.#titled.add(part)
-    } else if (this.#titled.has(part)) {
-      // Only the reason goes: a title the page gave the control stays.
-      part.removeAttribute('title')
-      this.#titled.delete(part)
+    const reason = this.disabled && this.reason !== this.title ? this.reason : ''
+    const given = tooltipFor(this)
+    if (given && given.reason !== reason) given.reason = reason
+    // Giving the reason can move the tooltip away, so it is looked up again.
+    if (!reason || tooltipFor(this)) {
+      this.#tip?.remove()
+      this.#tip = null
+      return
     }
+    const tip = (this.#tip ??= /** @type {import('./tooltip.js').StrataTooltip} */ (
+      this.ownerDocument.createElement('strata-tooltip')
+    ))
+    tip.anchor = part
+    tip.textContent = reason
+    if (tip.isConnected) tip.update()
+    else this.shadowRoot?.append(tip)
   }
 
   /**

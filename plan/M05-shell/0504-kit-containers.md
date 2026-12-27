@@ -2,7 +2,9 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0502](../M05-shell/0502-strata-element.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | split | [0502](../M05-shell/0502-strata-element.md) |
+
+> The human split this task into [0504a](0504a-kit-overlays.md) (overlay layer, popover and tooltip), [0504b](0504b-kit-dialog-tabs.md) (dialog, tabs and count badge), [0504c](0504c-kit-menu-toast.md) (menu and toast), [0504d](0504d-kit-tree-table.md) (tree and table) and [0504e](0504e-kit-display.md) (chip, tag, empty state, skeleton, progress and avatar). Each settles its looks in an ADR before it builds. This file is kept for the record.
 
 ## Read first
 

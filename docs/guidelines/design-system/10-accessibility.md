@@ -18,6 +18,7 @@ Strata targets WCAG 2.2 AA across the app, including the canvas.
 - `forced-colors` mode maps borders, focus and selection to system colours.
 - A high-contrast theme raises text to 7:1 and control outlines to 2 px (`--st-stroke-control`, [ADR 0028](../../adr/0028-control-visuals-and-tokens-for-the-kit.md)).
 - Every panel has a heading, landmark roles and a logical tab order. Dialogs trap focus and return it on close.
+- Overlays live in the top layer beside what opens them, so their tab order follows it, and Escape closes the topmost first. Popovers give focus back to their trigger. Tooltips can be hovered, dismissed with Escape without moving focus, and persist while hovered or focused (WCAG 1.4.13); each is its anchor's accessible description, and a disabled control's reason is one, never a `title` ([ADR 0029](../../adr/0029-overlays-in-the-top-layer.md)).
 - Run state changes (playing, paused, stopped, finished, breakpoint hit) are announced. The scrubber is a slider whose value text gives the simulated time and event number.
 
 ---

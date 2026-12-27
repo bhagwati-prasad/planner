@@ -44,9 +44,13 @@ Every pairing meets WCAG 2.2 AA: 4.5:1 for text, and 3:1 for icons, focus rings 
 | `--st-color-border-default` | `#CFD4DC` | `#3B424D` | Inputs, nodes |
 | `--st-color-border-control` | `#7F8999` | `#626C7C` | Inputs, checkboxes, switches, canvas nodes |
 | `--st-color-border-strong` | `#4F5866` | `#8A94A3` | Hover, emphasis |
+| `--st-color-border-raised` | `#E4E7EC` | `#3B424D` | Elevation 1's border: menus, popovers |
 | `--st-color-text-primary` | `#1B1F25` | `#E6E9EE` | Body text, titles |
 | `--st-color-text-secondary` | `#4F5866` | `#AEB6C2` | Labels, subtitles |
 | `--st-color-text-tertiary` | `#626C7C` | `#8D97A6` | Hints, units, timestamps |
+| `--st-color-bg-inverse` | `#1B1F25` | `#E6E9EE` | Tooltips |
+| `--st-color-text-inverse` | `#FFFFFF` | `#1B1F25` | Text on the inverse fill |
+| `--st-color-text-inverse-secondary` | `#AEB6C2` | `#4F5866` | Shortcuts on the inverse fill |
 | `--st-color-accent` | `#3346D3` | `#95A1F4` | Selection, focus, primary buttons |
 | `--st-color-accent-hover` | `#2837A8` | `#BCC4F9` | Hovered primary controls |
 | `--st-color-accent-subtle` | `#EEF0FE` | `#1E2556` | Selected rows, marquee fill |
@@ -55,6 +59,8 @@ Every pairing meets WCAG 2.2 AA: 4.5:1 for text, and 3:1 for icons, focus rings 
 | `--st-color-guide` | `#7A45C2` | `#B38BEB` | Smart guides and spacing labels |
 
 The dark tertiary text is `#8D97A6`, one step lighter than Basalt 400, so it reaches 4.5:1 on the subtle background too (task 0501).
+
+The inverse tokens invert the theme for tooltips ([ADR 0029](../../adr/0029-overlays-in-the-top-layer.md)): the fill is the theme's primary text colour, the text its surface colour, and the secondary text the other theme's secondary text. The fill reaches at least 10.9:1 against every background, so a tooltip needs no border.
 
 ### Contrast theme
 
@@ -70,9 +76,13 @@ The dark tertiary text is `#8D97A6`, one step lighter than Basalt 400, so it rea
 | `--st-color-border-default` | `#4F5866` | `#AEB6C2` |
 | `--st-color-border-control` | `#3B424D` | `#CFD4DC` |
 | `--st-color-border-strong` | `#13161A` | `#FFFFFF` |
+| `--st-color-border-raised` | `#4F5866` | `#AEB6C2` |
 | `--st-color-text-primary` | `#13161A` | `#FFFFFF` |
 | `--st-color-text-secondary` | `#2A3038` | `#E4E7EC` |
 | `--st-color-text-tertiary` | `#3B424D` | `#CFD4DC` |
+| `--st-color-bg-inverse` | `#13161A` | `#FFFFFF` |
+| `--st-color-text-inverse` | `#FFFFFF` | `#13161A` |
+| `--st-color-text-inverse-secondary` | `#E4E7EC` | `#2A3038` |
 | `--st-color-accent` | `#1F2B80` | `#BCC4F9` |
 | `--st-color-accent-hover` | `#1E2556` | `#DDE1FC` |
 | `--st-color-accent-subtle` | `#EEF0FE` | `#1F2B80` |
@@ -149,7 +159,7 @@ Radius follows hierarchy, so nested elements never share one radius:
 | Token | Value | Used for |
 | --- | --- | --- |
 | `--st-radius-none` | 0 | Docked panels, tables, dock |
-| `--st-radius-sm` | 4 px | Buttons, inputs, chips |
+| `--st-radius-sm` | 4 px | Buttons, inputs, chips, tooltips |
 | `--st-radius-md` | 6 px | Canvas nodes, frames, ticket cards |
 | `--st-radius-lg` | 10 px | Menus, popovers, command palette |
 | `--st-radius-xl` | 14 px | Dialogs |
@@ -161,7 +171,7 @@ Docked panels have no shadow; hairline borders separate them. Only floating laye
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `--st-elevation-1` (menus, popovers) | `0 4px 12px rgba(19,22,26,.12)` + 1 px subtle border | `0 4px 12px rgba(0,0,0,.5)` + 1 px default border |
+| `--st-elevation-1` (menus, popovers) | `0 4px 12px rgba(19,22,26,.12)` + 1 px raised border | `0 4px 12px rgba(0,0,0,.5)` + 1 px raised border |
 | `--st-elevation-2` (dialogs, palette) | `0 12px 32px rgba(19,22,26,.18)` | `0 12px 32px rgba(0,0,0,.6)` + 1 px default border |
 | `--st-elevation-drag` (dragged nodes) | `0 8px 20px rgba(19,22,26,.16)` | `0 8px 20px rgba(0,0,0,.55)` |
 
@@ -182,6 +192,8 @@ Motion answers a person's action and shows what changed. Nothing moves on its ow
 With `prefers-reduced-motion`, depth transitions become a 120 ms cross-fade, animated request dots become static flow arrows with counts, and nothing pulses.
 
 ## Layers
+
+Overlays (popovers, menus, listboxes, dialogs, toasts and tooltips) render in the browser's top layer, where z-index does nothing ([ADR 0029](../../adr/0029-overlays-in-the-top-layer.md)). The kit's overlay layer keeps their order: an overlay opened from another is above it, and the table's overlay rows give the order it aims for when two are open independently. The `--st-z-*` tokens are for layers within the page.
 
 | Layer | z-index |
 | --- | --- |

@@ -41,7 +41,7 @@ CHECKBOX_TEMPLATE.innerHTML =
  * the checkbox and the switch. Space toggles it; `toggleKeys` adds others.
  */
 export class ToggleControl extends KitControl {
-  static observedAttributes = ['disabled', 'reason', 'checked', 'mixed']
+  static observedAttributes = ['disabled', 'reason', 'title', 'checked', 'mixed']
   static properties = ['disabled', 'reason', 'checked']
   // The element itself takes the focus and the keys.
   static delegatesFocus = false

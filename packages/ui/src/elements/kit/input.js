@@ -43,6 +43,7 @@ export class StrataInput extends KitControl {
   static observedAttributes = [
     'disabled',
     'reason',
+    'title',
     'label',
     'type',
     'placeholder',

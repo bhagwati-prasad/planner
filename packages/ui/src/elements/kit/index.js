@@ -2,7 +2,8 @@
 /**
  * The UI kit's controls (task 0503, design system §7, ADR 0028), each defined once as a custom
  * element that works on its own: <strata-button>, <strata-input>, <strata-unit-input>,
- * <strata-checkbox>, <strata-switch>, <strata-segmented> and <strata-slider>.
+ * <strata-checkbox>, <strata-switch>, <strata-segmented> and <strata-slider>, and its overlays
+ * (task 0504a, ADR 0029): <strata-popover> and <strata-tooltip>.
  */
 export { KitControl, CONTROL_CSS } from './control.js'
 export { StrataButton } from './button.js'
@@ -12,3 +13,5 @@ export * from './checkbox.js'
 export * from './switch.js'
 export * from './segmented.js'
 export * from './slider.js'
+export * from './popover.js'
+export * from './tooltip.js'
