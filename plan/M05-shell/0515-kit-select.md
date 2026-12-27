@@ -7,6 +7,7 @@
 ## Read first
 
 - [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components (`strata-icon-button`, `strata-select`, `strata-combobox`, `strata-tooltip`, `strata-popover`), Unit input
+- [ADR 0031 Select, combobox and unit dropdown on one listbox overlay, and an icon button that owns its tooltip](../../docs/adr/0031-select-combobox-unit-dropdown-and-icon-button.md): proposed; the human decides it before any implementation
 
 ## Goal
 
