@@ -228,8 +228,9 @@ export class StrataTooltip extends KitOverlay {
   #describe() {
     const anchor = this.#wired
     if (!anchor) return
-    // A label is its anchor's name already, so it describes nothing.
-    if (this.getAttribute('type') === 'label') {
+    // A label is its anchor's name already, so it describes nothing, unless it shows a disabled
+    // control's reason, which is always its description.
+    if (this.getAttribute('type') === 'label' && !this.#reason) {
       this.#undescribe()
       this.setAttribute('aria-hidden', 'true')
       return

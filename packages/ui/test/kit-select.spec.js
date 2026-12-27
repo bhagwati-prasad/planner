@@ -17,7 +17,7 @@ test.afterEach(noErrors)
 /**
  * Shows one of kit-select-fixtures.js's scenes in the harness's host.
  * @param {import('@playwright/test').Page} page
- * @param {'iconButtons'|'iconButtonCases'} name
+ * @param {'iconButtons'|'iconButtonCases'|'triggersAndLabels'} name
  */
 async function scene(page, name) {
   await page.evaluate(async ({ scenes, name }) => (await import(scenes))[name](), {
@@ -110,10 +110,10 @@ test.describe('strata-icon-button', () => {
     await expect(info).toHaveAccessibleName('Details')
     await expect(info).toHaveAccessibleDescription('Show the details panel')
     await expect(page.locator('#info strata-tooltip')).toHaveCount(0)
-    // Taken away again, the button's own tooltip comes back.
+    // Taken away again, the button's own tooltip and description come back.
     await page.locator('strata-tooltip[for="info"]').evaluate(el => el.remove())
     await expect(page.locator('#info strata-tooltip')).toHaveCount(1)
-    await expect(info).toHaveAccessibleDescription('')
+    await expect(info).toHaveAccessibleDescription('Ctrl+I')
   })
 
   test('an icon button is fully keyboard-operable: Enter and Space activate it, a disabled one ignores them and gives its reason, a toggle flips aria-pressed and reports it, and a new icon or label keeps focus', async ({
@@ -187,6 +187,168 @@ test.describe('strata-icon-button', () => {
     await page.keyboard.press('Enter')
     await expect(lock).toHaveAttribute('aria-pressed', 'true')
     expect(await changes(page)).toEqual([true, false, true])
+  })
+
+  test('a press on an icon button’s own tooltip goes no further than the button', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await open(page)
+    await freeze(page)
+    await scene(page, 'iconButtonCases')
+    await recordChanges(page)
+    for (const id of ['search', 'pin']) {
+      await page.locator(`#${id}`).hover()
+      await page.clock.runFor(500)
+      const tip = page.locator(`#${id} strata-tooltip`)
+      await expect(tip).toBeVisible()
+      await tip.click()
+    }
+    expect(await clicks(page)).toEqual([])
+    expect(await changes(page)).toEqual([])
+    await expect(page.getByRole('button', { name: 'Pin' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('a disabled control a page gave a label tooltip still gives its reason as its description', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'triggersAndLabels')
+    await expect(page.getByRole('button', { name: 'Run' })).toHaveAccessibleDescription(
+      'Nothing to run yet F5'
+    )
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(
+      'Nothing to undo, Ctrl+Z'
+    )
+  })
+
+  test('an icon button is a 24, 28 or 32 px square, and its pressed mark sits 4 px in from the sides and 2 px above the bottom edge', async ({
+    page,
+  }) => {
+    for (const theme of [THEMES[0], THEMES[2]]) {
+      await open(page, theme)
+      await scene(page, 'iconButtons')
+      const measured = await page.evaluate(() => {
+        const hosts = [...document.querySelectorAll('#icon-buttons strata-icon-button')]
+        const sizes = hosts.map(host => {
+          const box = host.getBoundingClientRect()
+          return `${host.getAttribute('size') ?? 'md'} ${box.width}x${box.height}`
+        })
+        const marks = hosts
+          .filter(host => host.hasAttribute('pressed'))
+          .map(host => {
+            const button = /** @type {Element} */ (host.shadowRoot?.querySelector('button'))
+            const own = getComputedStyle(button)
+            const mark = getComputedStyle(button, '::after')
+            return {
+              side: parseFloat(mark.left) + parseFloat(own.borderLeftWidth),
+              bottom: parseFloat(mark.bottom) + parseFloat(own.borderBottomWidth),
+              height: parseFloat(mark.borderBottomWidth),
+            }
+          })
+        return { sizes: [...new Set(sizes)].sort(), marks }
+      })
+      expect(measured.sizes, theme.name).toEqual(['lg 32x32', 'md 28x28', 'sm 24x24'])
+      expect(measured.marks.length, theme.name).toBe(4)
+      for (const mark of measured.marks)
+        expect(mark, theme.name).toEqual({ side: 4, bottom: 2, height: 2 })
+    }
+  })
+
+  test('a disabled ghost icon button whose popover is open shows no fill, however ghost is spelled', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'triggersAndLabels')
+    const fills = await page.evaluate(() =>
+      ['explicit', 'implicit'].map(id => {
+        const popover = /** @type {any} */ (document.querySelector(`strata-popover[for="${id}"]`))
+        popover.show()
+        const host = /** @type {HTMLElement} */ (document.getElementById(id))
+        host.toggleAttribute('disabled', true)
+        const button = /** @type {Element} */ (host.shadowRoot?.querySelector('button'))
+        // The fill fades over a short transition, which is finished before it is read.
+        for (const animation of button.getAnimations()) animation.finish()
+        const fill = [
+          button.getAttribute('aria-expanded'),
+          getComputedStyle(button).backgroundColor,
+        ]
+        popover.hide()
+        return fill
+      })
+    )
+    expect(fills).toEqual([
+      ['true', 'rgba(0, 0, 0, 0)'],
+      ['true', 'rgba(0, 0, 0, 0)'],
+    ])
+  })
+
+  test('in forced-colors mode, a pressed icon button is Highlight with HighlightText, and a disabled one GrayText', async ({
+    page,
+  }) => {
+    await open(page, THEMES[0], { forcedColors: 'active' })
+    await scene(page, 'iconButtons')
+    const looks = await page.evaluate(() => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(
+        '.probe { forced-color-adjust: none; background: Highlight; color: HighlightText; border: 1px solid GrayText; outline: 1px solid Canvas; }'
+      )
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+      const probe = document.createElement('div')
+      probe.className = 'probe'
+      document.body.append(probe)
+      const p = getComputedStyle(probe)
+      // System colours may share a value (HighlightText and Canvas often do), so each is kept raw.
+      const system = {
+        Highlight: p.backgroundColor,
+        HighlightText: p.color,
+        GrayText: p.borderTopColor,
+        Canvas: p.outlineColor,
+      }
+      const rows = document.querySelectorAll('#icon-buttons .row')
+      const look = (/** @type {number} */ row, /** @type {string} */ selector) => {
+        const host = /** @type {Element} */ (rows[row].querySelector(selector))
+        const button = /** @type {Element} */ (host.shadowRoot?.querySelector('button'))
+        const own = getComputedStyle(button)
+        return {
+          fill: own.backgroundColor,
+          icon: own.color,
+          mark: getComputedStyle(button, '::after').borderBottomColor,
+        }
+      }
+      const disabled = /** @type {Element} */ (rows[0].querySelector('[disabled]:not([toggle])'))
+      const disabledButton = /** @type {Element} */ (disabled.shadowRoot?.querySelector('button'))
+      return {
+        system,
+        forced: matchMedia('(forced-colors: active)').matches,
+        ghostPressed: look(0, '[pressed]:not([disabled])'),
+        secondaryPressed: look(1, '[pressed]:not([disabled])'),
+        ghostPressedDisabled: look(0, '[pressed][disabled]'),
+        secondaryPressedDisabled: look(1, '[pressed][disabled]'),
+        disabled: [
+          getComputedStyle(disabledButton).color,
+          getComputedStyle(disabledButton).borderTopColor,
+        ],
+      }
+    })
+    const { system } = looks
+    const pressed = {
+      fill: system.Highlight,
+      icon: system.HighlightText,
+      mark: system.HighlightText,
+    }
+    const pressedDisabled = { fill: system.Canvas, icon: system.GrayText, mark: system.GrayText }
+    expect(looks).toEqual({
+      system,
+      forced: true,
+      ghostPressed: pressed,
+      secondaryPressed: pressed,
+      ghostPressedDisabled: pressedDisabled,
+      secondaryPressedDisabled: pressedDisabled,
+      disabled: [system.GrayText, system.GrayText],
+    })
+    // Pressed differs from the page around it, so the state still shows.
+    expect(system.Highlight).not.toBe(system.Canvas)
   })
 
   for (const theme of THEMES)

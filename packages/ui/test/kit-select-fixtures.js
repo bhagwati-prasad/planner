@@ -119,7 +119,12 @@ export function iconButtonCases() {
         disabled: '',
         reason: 'Locked by the owner',
       }),
-      make('strata-icon-button', { id: 'info', icon: 'info', label: 'Details' }),
+      make('strata-icon-button', {
+        id: 'info',
+        icon: 'info',
+        label: 'Details',
+        shortcut: 'Ctrl+I',
+      }),
       make('strata-tooltip', { for: 'info' }, 'Show the details panel')
     )
   )
@@ -131,4 +136,45 @@ export function iconButtonCases() {
       w.clicks.push(target.id)
     })
   w.clicksRecorded = true
+}
+
+/**
+ * Two ghost icon buttons, one spelled `variant="ghost"` and one by default, each the trigger of a
+ * popover, and two disabled controls a page gave a label tooltip.
+ */
+export function triggersAndLabels() {
+  show(
+    make(
+      'div',
+      { class: 'row' },
+      make('strata-icon-button', {
+        id: 'explicit',
+        icon: 'search',
+        label: 'Explicit',
+        variant: 'ghost',
+      }),
+      make(
+        'strata-popover',
+        { for: 'explicit', label: 'Explicit options' },
+        make('button', {}, 'One')
+      ),
+      make('strata-icon-button', { id: 'implicit', icon: 'search', label: 'Implicit' }),
+      make(
+        'strata-popover',
+        { for: 'implicit', label: 'Implicit options' },
+        make('button', {}, 'Two')
+      ),
+      make('strata-button', { id: 'run', disabled: '', reason: 'Nothing to run yet' }, 'Run'),
+      make('strata-tooltip', { for: 'run', type: 'label', shortcut: 'F5' }, 'Run'),
+      make('strata-icon-button', {
+        id: 'undo',
+        icon: 'close',
+        label: 'Undo',
+        shortcut: 'Ctrl+Z',
+        disabled: '',
+        reason: 'Nothing to undo',
+      }),
+      make('strata-tooltip', { for: 'undo', type: 'label', shortcut: 'Ctrl+Z' }, 'Undo')
+    )
+  )
 }

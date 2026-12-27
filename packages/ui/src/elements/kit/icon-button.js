@@ -24,21 +24,22 @@ import { tooltipFor } from './tooltip.js'
 import './icon.js'
 
 const ICON_BUTTON_CSS = `${BUTTON_CSS}
-button { position: relative; width: var(--st-control-standard); padding: 0; }
+button { position: relative; width: var(--st-control-standard); padding: 0; vertical-align: top; }
 :host([size="sm"]) button { width: var(--st-control-compact); padding: 0; }
 :host([size="lg"]) button { width: var(--st-control-large); padding: 0; }
 :host(:not([variant])) button { background: transparent; border-color: transparent; }
-:host(:not([variant])) button:is(:hover, :active, [aria-expanded="true"]), :host([variant="ghost"]) button[aria-expanded="true"] { background: var(--st-color-bg-subtle); }
+:host(:not([variant])) button:is(:hover, :active, [aria-expanded="true"]), :host([variant="ghost"]:not([disabled])) button[aria-expanded="true"] { background: var(--st-color-bg-subtle); }
 :host([disabled]:not([variant])) button:is(*, :hover, :active) { background: transparent; border-color: transparent; }
 :host([toggle]) [aria-pressed="true"]:is(*, :hover, :active) { background: var(--st-color-accent-subtle); color: var(--st-color-accent); }
-:host([toggle]) [aria-pressed="true"]::after { content: ''; position: absolute; inset-inline: var(--st-space-2); bottom: var(--st-space-1); border-bottom: var(--st-stroke-focus) solid var(--st-color-accent); }
+:host([toggle]) [aria-pressed="true"]::after { content: ''; position: absolute; inset-inline: calc(var(--st-space-2) - var(--st-stroke-control)); bottom: calc(var(--st-space-1) - var(--st-stroke-control)); border-bottom: var(--st-stroke-focus) solid var(--st-color-accent); }
 :host([toggle][disabled]) [aria-pressed="true"]:is(*, :hover, :active) { background: transparent; color: var(--st-color-text-tertiary); }
 :host([toggle][disabled][variant="secondary"]) [aria-pressed="true"]:is(*, :hover, :active) { background: var(--st-color-bg-surface); }
 :host([toggle][disabled]) [aria-pressed="true"]::after { border-bottom-color: var(--st-color-border-default); }
 @media (forced-colors: active) {
-  :host([toggle]) [aria-pressed="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  :host([disabled]:is(*, :not([variant]))) button:is(*, :hover, :active) { border-color: GrayText; }
+  :host([toggle]) [aria-pressed="true"]:is(*, :hover, :active) { background: Highlight; color: HighlightText; border-color: Highlight; forced-color-adjust: none; }
   :host([toggle]) [aria-pressed="true"]::after { border-bottom-color: HighlightText; }
-  :host([toggle][disabled]) [aria-pressed="true"] { background: Canvas; color: GrayText; }
+  :host([toggle][disabled]) [aria-pressed="true"]:is(*, :hover, :active), :host([toggle][disabled][variant]) [aria-pressed="true"]:is(*, :hover, :active) { background: Canvas; color: GrayText; border-color: GrayText; }
   :host([toggle][disabled]) [aria-pressed="true"]::after { border-bottom-color: GrayText; }
 }
 `
@@ -78,6 +79,13 @@ export class StrataIconButton extends StrataButton {
 
   subscribe() {
     const subscriptions = super.subscribe()
+    // A press on its own tooltip, which can be hovered, is not a press on the button: it goes no
+    // further than the control, so the page never takes it for one.
+    this.listen(/** @type {ShadowRoot} */ (this.shadowRoot), 'click', event => {
+      if (!this.#label || !event.composedPath().includes(this.#label)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    })
     // A toggle flips on a press, which Enter and Space give a button; disabled, nothing happens.
     this.listen(this.content, 'click', () => {
       if (this.disabled || !this.hasAttribute('toggle')) return
@@ -140,9 +148,12 @@ export class StrataIconButton extends StrataButton {
     const description = /** @type {HTMLElement} */ (this.shadowRoot?.getElementById('description'))
     const shortcut = this.getAttribute('shortcut')
     const reason = this.disabled && this.reason !== this.title ? this.reason : ''
-    const text = tooltipFor(this)
-      ? ''
-      : [reason, shortcut && displayShortcut(shortcut)].filter(Boolean).join(', ')
+    // A label tooltip the page gave it describes nothing, so its own description stays.
+    const given = tooltipFor(this)
+    const text =
+      given && given.getAttribute('type') !== 'label'
+        ? ''
+        : [reason, shortcut && displayShortcut(shortcut)].filter(Boolean).join(', ')
     description.textContent = text
     if (text) part.setAttribute('aria-describedby', 'description')
     else if (part.getAttribute('aria-describedby') === 'description')
