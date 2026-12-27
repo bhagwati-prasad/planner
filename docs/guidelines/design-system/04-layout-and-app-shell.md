@@ -27,7 +27,7 @@ The shell has four docked regions around the canvas. Every region is a Web Compo
 | Dock | 240 px | 120 px / 60% of height | 32 px tab strip |
 
 - Panels are resized by dragging their 1 px divider, which has an 8 px hit area. Sizes persist per project in sessionStorage.
-- Mode tabs (Design, Simulate, Debug, Test, Docs, Plan) change panel contents but never the selection or the level.
+- Mode tabs (Design, Simulate, Debug, Test, Docs, Plan) change panel contents but never the selection or the level. They are `strata-tabs` filling the 44 px top bar; the dock's tab strip is 32 px, the tabs' default ([ADR 0030](../../adr/0030-dialog-tabs-and-count-badge.md)).
 - Text in panels is left-aligned. Numbers in tables and the inspector are right-aligned.
 
 ## Density

@@ -8,7 +8,7 @@
 
 - [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components (`strata-dialog`, `strata-tabs`, `strata-badge`)
 - [Design system §4 Layout and app shell](../../docs/guidelines/design-system/04-layout-and-app-shell.md): the top bar and the dock
-- [ADR 0030 A modal dialog on the overlay layer, underline tabs, and a neutral count badge](../../docs/adr/0030-dialog-tabs-and-count-badge.md): proposed; the human decides it before the task builds
+- [ADR 0030 A modal dialog on the overlay layer, underline tabs, and a neutral count badge](../../docs/adr/0030-dialog-tabs-and-count-badge.md): accepted; the task follows it
 - [ADR 0029 Overlays in the top layer](../../docs/adr/0029-overlays-in-the-top-layer.md), and 0504a's `kit/layer.js`
 - [ADR 0028 Control visuals and tokens for the kit](../../docs/adr/0028-control-visuals-and-tokens-for-the-kit.md), and 0503's `packages/ui/src/elements/kit/`
 

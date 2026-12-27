@@ -172,7 +172,9 @@ Docked panels have no shadow; hairline borders separate them. Only floating laye
 | Token | Light | Dark |
 | --- | --- | --- |
 | `--st-elevation-1` (menus, popovers) | `0 4px 12px rgba(19,22,26,.12)` + 1 px raised border | `0 4px 12px rgba(0,0,0,.5)` + 1 px raised border |
-| `--st-elevation-2` (dialogs, palette) | `0 12px 32px rgba(19,22,26,.18)` | `0 12px 32px rgba(0,0,0,.6)` + 1 px default border |
+| `--st-elevation-2` (dialogs, palette) | `0 12px 32px rgba(19,22,26,.18)` + 1 px raised border | `0 12px 32px rgba(0,0,0,.6)` + 1 px raised border |
+
+A modal's backdrop takes `--st-color-scrim`: `rgba(19,22,26,.32)` in light and `rgba(0,0,0,.5)` in dark ([ADR 0030](../../adr/0030-dialog-tabs-and-count-badge.md)).
 | `--st-elevation-drag` (dragged nodes) | `0 8px 20px rgba(19,22,26,.16)` | `0 8px 20px rgba(0,0,0,.55)` |
 
 ## Motion

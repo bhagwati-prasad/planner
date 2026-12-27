@@ -1,6 +1,6 @@
 # 0030 A modal dialog on the overlay layer, underline tabs, and a neutral count badge
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-27
 
 ## Context and problem
@@ -79,7 +79,7 @@ Research for this ADR probed Chromium 141, the build CI's Playwright 1.56.1 uses
 
 ## Decision outcome
 
-Pending the human's decision. Proposed: option 1, as the tables give it.
+Chosen option: 1, as the tables give it, decided by the human on 2026-12-27.
 
 ## Consequences
 
