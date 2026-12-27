@@ -324,6 +324,33 @@ test.describe('strata-popover', () => {
     await trigger.click()
     await expect(page.getByRole('dialog', { name: 'Run options' })).toBeVisible()
   })
+  test("scrolling a popover's own content does not place it again", async ({ page }) => {
+    await open(page)
+    await scene(page, 'tall')
+    const popover = page.getByRole('dialog', { name: 'Run log' })
+    await page.getByRole('button', { name: 'Options' }).click()
+    // The first placing after the observer reports the popover's size comes a frame later.
+    await popover.evaluate(
+      () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    )
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      const replace = CSSStyleSheet.prototype.replaceSync
+      w.placings = 0
+      CSSStyleSheet.prototype.replaceSync = function (text) {
+        if (text.includes('--st-overlay-x')) w.placings++
+        return replace.call(this, text)
+      }
+    })
+    const p = await box(popover)
+    await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2)
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 100)
+    await expect.poll(() => popover.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    await popover.evaluate(
+      () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    )
+    expect(await page.evaluate(() => /** @type {any} */ (window).placings)).toBe(0)
+  })
 })
 
 test.describe('strata-tooltip', () => {
@@ -671,6 +698,184 @@ test.describe('strata-tooltip', () => {
     await fit.hover()
     await page.clock.runFor(500)
     await expect(page.getByRole('tooltip', { name: 'Fit to view' })).toBeVisible()
+  })
+  test('a tooltip that leaves a disabled control shows its own text again', async ({ page }) => {
+    await page.clock.install()
+    await open(page)
+    await freeze(page)
+    await scene(page, 'tooltips')
+    await page.evaluate(() => {
+      const fresh = Object.assign(document.createElement('strata-button'), {
+        id: 'back',
+        textContent: 'Back',
+      })
+      document.getElementById('back')?.replaceWith(fresh)
+    })
+    const back = page.getByRole('button', { name: 'Back' })
+    await expect(back).toHaveAccessibleDescription('Step back Alt+B')
+    await back.hover()
+    await page.clock.runFor(500)
+    const shown = page.locator('strata-tooltip:popover-open')
+    await expect(shown.locator('.text')).toBeVisible()
+    await expect(shown.locator('.reason')).toBeHidden()
+  })
+
+  test('a kit control keeps its description when a new tooltip for it comes before the old one goes', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'tooltips')
+    await page.evaluate(() => {
+      const old = /** @type {HTMLElement} */ (
+        document.querySelector('strata-tooltip[for="center"]')
+      )
+      const fresh = Object.assign(document.createElement('strata-tooltip'), {
+        textContent: 'Center the view',
+      })
+      fresh.setAttribute('for', 'center')
+      fresh.setAttribute('shortcut', 'Ctrl+0')
+      old.before(fresh)
+      old.remove()
+    })
+    await expect(page.getByRole('button', { name: 'Center' })).toHaveAccessibleDescription(
+      'Center the view Ctrl+0'
+    )
+  })
+
+  test('a tooltip finds an anchor given its id later', async ({ page }) => {
+    await page.clock.install()
+    await open(page)
+    await freeze(page)
+    await page.evaluate(() => {
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      host.innerHTML =
+        '<div class="scene"><button type="button">Export</button><strata-tooltip for="export">Export a report</strata-tooltip></div>'
+      const button = /** @type {HTMLElement} */ (host.querySelector('button'))
+      button.id = 'export'
+    })
+    const button = page.getByRole('button', { name: 'Export' })
+    await expect(button).toHaveAccessibleDescription('Export a report')
+    await button.hover()
+    await page.clock.runFor(500)
+    await expect(page.getByRole('tooltip', { name: 'Export a report' })).toBeVisible()
+  })
+})
+
+test.describe('kit controls and the overlays that anchor to them', () => {
+  test("a page's tooltip and popover written before their kit controls use the controls' buttons", async ({
+    page,
+  }) => {
+    await open(page)
+    await page.evaluate(() => {
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      host.innerHTML = `<div class="scene"><strata-tooltip for="back" shortcut="Alt+B">Step back</strata-tooltip><strata-popover for="options" label="Options"><p>Seed 42</p></strata-popover><strata-button id="back" disabled reason="Needs a paused run">Back</strata-button><strata-button id="options">Options</strata-button></div>`
+    })
+    const back = page.getByRole('button', { name: 'Back' })
+    await expect(back).toHaveAccessibleDescription('Needs a paused run Alt+B')
+    await expect(page.locator('#back')).not.toHaveAttribute('aria-describedby')
+    await expect(page.locator('#back strata-tooltip')).toHaveCount(0)
+    const options = page.getByRole('button', { name: 'Options' })
+    await expect(options).toHaveAttribute('aria-haspopup', 'dialog')
+    await expect(options).toHaveAttribute('aria-expanded', 'false')
+    for (const name of ['aria-haspopup', 'aria-expanded', 'aria-controls'])
+      await expect(page.locator('#options')).not.toHaveAttribute(name)
+  })
+
+  test("a page's tooltip on a control focused on its host gives the reason by text", async ({
+    page,
+  }) => {
+    await open(page)
+    await page.evaluate(() => {
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      host.innerHTML = `<div class="scene"><strata-checkbox id="snap" disabled reason="Only while paused">Snap</strata-checkbox><strata-tooltip for="snap" shortcut="Alt+G">Snap to grid</strata-tooltip></div>`
+    })
+    const snap = page.getByRole('checkbox', { name: 'Snap' })
+    await expect(snap).toHaveAccessibleDescription('Only while paused Alt+G')
+    await expect(snap).not.toHaveAttribute('aria-describedby')
+  })
+
+  test('a disabled control keeps its reason when its tooltip moves away as the reason changes', async ({
+    page,
+  }) => {
+    await open(page)
+    await page.evaluate(() => {
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      host.innerHTML = `<div class="scene"><strata-button id="x" disabled reason="Needs a run">First</strata-button><strata-button id="y">Second</strata-button><strata-tooltip for="x">Run it</strata-tooltip></div>`
+    })
+    await expect(page.getByRole('button', { name: 'First' })).toHaveAccessibleDescription(
+      'Needs a run'
+    )
+    await page.evaluate(() => {
+      const [first, second] = /** @type {HTMLElement[]} */ ([
+        ...document.querySelectorAll('strata-button'),
+      ])
+      first.removeAttribute('id')
+      second.id = 'x'
+      first.setAttribute('reason', 'Needs a paused run')
+    })
+    const first = page.getByRole('button', { name: 'First' })
+    await expect(first).toHaveAccessibleDescription('Needs a paused run')
+    await expect(page.locator('strata-button:not([id]) strata-tooltip')).toHaveCount(1)
+  })
+
+  test('every control notices a title the page gives later, which stands for its reason', async ({
+    page,
+  }) => {
+    await open(page)
+    const tags = [
+      'strata-checkbox',
+      'strata-switch',
+      'strata-segmented',
+      'strata-input',
+      'strata-unit-input',
+      'strata-slider',
+    ]
+    await page.evaluate(tags => {
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      host.replaceChildren(
+        ...tags.map(tag => {
+          const el = document.createElement(tag)
+          el.setAttribute('label', 'Level')
+          el.setAttribute('disabled', '')
+          el.setAttribute('reason', 'Only while paused')
+          el.textContent = 'Level'
+          return el
+        })
+      )
+    }, tags)
+    // The tooltips each control keeps in its own shadow root: a slider's exact field has its own.
+    const own = () =>
+      page.evaluate(
+        tags =>
+          tags.map(
+            tag =>
+              [...(document.querySelector(tag)?.shadowRoot?.children ?? [])].filter(
+                el => el.localName === 'strata-tooltip'
+              ).length
+          ),
+        tags
+      )
+    expect(await own()).toEqual(tags.map(() => 1))
+    await page.evaluate(tags => {
+      for (const tag of tags)
+        document.querySelector(tag)?.setAttribute('title', 'Only while paused')
+    }, tags)
+    expect(await own()).toEqual(tags.map(() => 0))
+  })
+
+  test('a title given while someone types keeps what they typed', async ({ page }) => {
+    await open(page)
+    await page.evaluate(() => {
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      host.innerHTML =
+        '<strata-unit-input label="Timeout" quantity="duration" unit="ms" value="2000"></strata-unit-input>'
+    })
+    const field = page.getByRole('textbox', { name: 'Timeout' })
+    await field.fill('35')
+    await page
+      .locator('strata-unit-input')
+      .evaluate(el => el.setAttribute('title', 'Applies to new runs'))
+    await expect(field).toHaveValue('35')
   })
 })
 

@@ -53,12 +53,19 @@ export class StrataPopover extends KitOverlay {
   #trigger = null
   /** @type {AbortController|null} */
   #wiring = null
+  /** @type {Element|null} the part it last told about itself */
+  #reflected = null
   /** @type {AbortController|null} what it listens to while open */
   #watching = null
   /** @type {(() => void)|null} */
   #unfollow = null
   /** Whether a pointer is pressing the trigger, whose focus then does not close it. */
   #pressed = false
+
+  reanchor() {
+    this.#wire(null)
+    this.update()
+  }
 
   /** Whether the popover is open. */
   get open() {
@@ -128,11 +135,7 @@ export class StrataPopover extends KitOverlay {
     if (trigger === this.#trigger) return
     this.#wiring?.abort()
     this.#wiring = null
-    if (this.#trigger) {
-      const part = focusPart(this.#trigger)
-      for (const name of ['aria-haspopup', 'aria-expanded', 'aria-controls'])
-        part.removeAttribute(name)
-    }
+    this.#unreflect()
     this.#trigger = trigger
     if (!trigger) return
     this.#wiring = new AbortController()
@@ -151,15 +154,24 @@ export class StrataPopover extends KitOverlay {
     this.ownerDocument.addEventListener('pointercancel', release, { signal })
   }
 
-  /** Tells assistive technology what the trigger opens and whether it is open. */
+  /** Tells assistive technology, on the trigger's focusable part, what it opens and whether it is open. */
   #reflect() {
     if (!this.#trigger) return
     const part = focusPart(this.#trigger)
+    if (part !== this.#reflected) this.#unreflect()
+    this.#reflected = part
     part.setAttribute('aria-haspopup', 'dialog')
     part.setAttribute('aria-expanded', String(this.open))
     // An id reaches only its own tree.
     if (part.getRootNode() === this.getRootNode()) part.setAttribute('aria-controls', this.id)
     else part.removeAttribute('aria-controls')
+  }
+
+  /** Takes what it said off the part it last told. */
+  #unreflect() {
+    for (const name of ['aria-haspopup', 'aria-expanded', 'aria-controls'])
+      this.#reflected?.removeAttribute(name)
+    this.#reflected = null
   }
 
   /** Focuses the `autofocus` element, else the first that takes focus, else the popover. */

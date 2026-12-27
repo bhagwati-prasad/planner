@@ -51,7 +51,7 @@ Write these tests first, in `packages/ui/test/place.test.js` (Node) and `package
   - `overlay.js` (`KitOverlay`) is the base: a `popover="manual"` surface whose `for` stays live, through one MutationObserver per tree.
   - `popover.js` and `tooltip.js` build on it.
   - A kit control exposes `focusPart`, where a popover puts `aria-expanded` and a tooltip its description. Its disabled reason is a tooltip of its own, or the page's tooltip for it, whose shortcut stays.
-- **Tests.** `place.test.js` has 10 tests; `kit-overlays.spec.js` has 27, plus axe in four themes and 8 visual tests.
+- **Tests.** `place.test.js` has 10 tests; `kit-overlays.spec.js` has 36, plus axe in four themes and 8 visual tests.
   - Tooltip timing runs on Playwright's clock, paused once the page is open. After `install()` the fake clock flows with real time, so a slow run passed the delays until it was paused. The axe test leaves it flowing, since axe runs on timers.
 - **Tests I corrected before green.**
   - The tooltip scene sat at the viewport's top-left corner, so the tooltip rightly went below and shifted right. The scene now has room above and to the left.
@@ -69,9 +69,18 @@ Write these tests first, in `packages/ui/test/place.test.js` (Node) and `package
   - a replaced anchor lost its tooltip;
   - a later `title` was ignored.
 
-  It also caught the rule breaches: the warm-window timer now compares times instead of outliving its element, the custom properties follow eng §5, and the layer has JSDoc examples and a README section.
+  A second review of those fixes confirmed 10 more, again each shown by a failing test first:
+  - a tooltip moved off a disabled control kept showing its reason;
+  - a tooltip leaving could clear another's description;
+  - a later `title` re-rendered the unit input and slider, losing typed text;
+  - overlays written before their kit controls never re-wired to the controls' buttons;
+  - one re-entrant path left a disabled control with no reason.
+
+  It also found four of the first round's fixes untested. A test now covers each, and each test failed when its fix was reverted.
+
+  The first review also caught the rule breaches: the warm-window timer now compares times instead of outliving its element, the custom properties follow eng §5, and the layer has JSDoc examples and a README section.
 - **Left for later.** 0504b's dialog uses `showModal()` on the layer and closes transient overlays outside it; 0504c settles how toasts reach a modal dialog; 0515's icon button owns its tooltip. Firefox and WebKit are checked first by CI.
-- **Sizes.** strata-ui is 152.2 KB of 220 KB.
+- **Sizes.** strata-ui is 152.7 KB of 220 KB.
 
 ## Remaining
 

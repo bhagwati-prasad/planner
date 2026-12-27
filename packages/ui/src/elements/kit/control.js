@@ -9,6 +9,7 @@
  */
 import { StrataElement } from '../base.js'
 import { tooltipFor } from './tooltip.js'
+import { anchorReady } from './overlay.js'
 
 /** Styles every control shares: its text, and the focus ring of design system §10. */
 export const CONTROL_CSS = `
@@ -72,7 +73,11 @@ export class KitControl extends StrataElement {
    * @param {string} [name] @param {string|null} [old] @param {string|null} [value]
    */
   attributeChangedCallback(name, old, value) {
-    if (this.isConnected) this.update()
+    if (!this.isConnected) return
+    // A title matters only to the reason: rendering again would lose what is being typed.
+    if (name === 'title') {
+      if (this.#part) this.showDisabled(this.#part)
+    } else this.update()
   }
 
   /**
@@ -82,12 +87,16 @@ export class KitControl extends StrataElement {
    * @param {Element} part
    */
   showDisabled(part) {
+    const first = !this.#part
     this.#part = part
+    // Overlays wired before the control rendered wire again, to the part that takes focus.
+    if (first) anchorReady(this)
     part.setAttribute('aria-disabled', String(this.disabled))
     const reason = this.disabled && this.reason !== this.title ? this.reason : ''
     const given = tooltipFor(this)
     if (given && given.reason !== reason) given.reason = reason
-    if (!reason || given) {
+    // Giving the reason can move the tooltip away, so it is looked up again.
+    if (!reason || tooltipFor(this)) {
       this.#tip?.remove()
       this.#tip = null
       return

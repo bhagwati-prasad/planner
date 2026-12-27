@@ -61,6 +61,18 @@ function watch(overlay) {
 }
 
 /**
+ * Tells the overlays anchored to an element, in its tree, that it has rendered, so they wire to
+ * the part of it that takes focus. A kit control calls it once, on its first render.
+ * @param {Element} element
+ * @returns {void}
+ * @example anchorReady(this)
+ */
+export function anchorReady(element) {
+  for (const overlay of [...(trees.get(element.getRootNode())?.overlays ?? [])])
+    if (overlay.anchor === element) overlay.reanchor()
+}
+
+/**
  * The base of the kit's overlays.
  * @example
  * class StrataPopover extends KitOverlay {
@@ -101,6 +113,11 @@ export class KitOverlay extends StrataElement {
    */
   attributeChangedCallback(name, old, value) {
     if (this.isConnected) this.update()
+  }
+
+  /** Wires to its anchor afresh, as when the anchor has just rendered; subclasses that wire extend it. */
+  reanchor() {
+    this.update()
   }
 
   /**

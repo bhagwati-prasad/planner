@@ -120,6 +120,11 @@ export class StrataTooltip extends KitOverlay {
   /** A touch pressed an enabled anchor: the focus that follows shows nothing. */
   #touched = false
 
+  reanchor() {
+    this.#wire(null)
+    this.update()
+  }
+
   /** Whether the tooltip is shown. */
   get shown() {
     return isOpen(this.#overlay)
@@ -153,6 +158,8 @@ export class StrataTooltip extends KitOverlay {
   }
 
   update() {
+    // Wired first: wiring resets the reason, or the anchor gives it again.
+    this.#wire(this.anchor)
     const root = /** @type {ShadowRoot} */ (this.shadowRoot)
     const [text, reason, kbd] = /** @type {HTMLElement[]} */ ([
       ...root.querySelectorAll('.text, .reason, kbd'),
@@ -161,7 +168,6 @@ export class StrataTooltip extends KitOverlay {
     kbd.textContent = shortcut ? displayShortcut(shortcut) : ''
     reason.textContent = this.#reason
     text.hidden = !!this.#reason
-    this.#wire(this.anchor)
     this.#describe()
   }
 
@@ -186,6 +192,9 @@ export class StrataTooltip extends KitOverlay {
     this.#wiring = null
     this.#undescribe()
     if (before && given.get(before) === this) given.delete(before)
+    // Another tooltip given to the same anchor describes it again, as leaving cleared it.
+    const other = before && given.get(before)
+    if (other && other !== this && other.isConnected) other.update()
     this.#wired = anchor
     this.#reason = ''
     this.#overAnchor = this.#focused = this.#pressed = this.#touched = this.#dismissed = false
