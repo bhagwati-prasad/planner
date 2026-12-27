@@ -1,6 +1,6 @@
 # 0031 Select, combobox and unit dropdown on one listbox overlay, and an icon button that owns its tooltip
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-27
 
 ## Context and problem
@@ -171,7 +171,7 @@ Research for this ADR probed two Chromium builds under the harness's strict CSP:
 
 ## Decision outcome
 
-Pending the human's decision. Proposed: option 1, as the tables give it, with the open questions answered as recommended.
+Chosen option: 1, as the tables give it, with the open questions answered as recommended and 0515 split into 0515a to 0515d, decided by the human on 2026-12-27.
 
 ## Consequences
 

@@ -7,9 +7,9 @@ Every component is a `strata-*` custom element styled only with tokens. The tabl
 | Element | Variants and sizes | Key rules |
 | --- | --- | --- |
 | `strata-button` | Primary (accent fill), secondary (surface, control border), ghost, danger; 24, 28 or 32 px high | Label is a verb ("Run scenario"); icon-only buttons need an accessible label and a tooltip; danger only for irreversible actions |
-| `strata-icon-button` | Ghost or secondary; square | Active toggles show accent-subtle background |
+| `strata-icon-button` | Ghost or secondary, and primary only for the run bar's Play; 24, 28 or 32 px squares with a 16 px icon | A required label, which is its accessible name and its tooltip, with the shortcut; its description is the shortcut, or the reason and the shortcut when disabled. Toggles use `aria-pressed`; pressed shows accent-subtle, an accent icon and a 2 px accent mark near the bottom edge ([ADR 0031](../../adr/0031-select-combobox-unit-dropdown-and-icon-button.md)) |
 | `strata-input` | Text, number, search | 28 px; unit suffix inside on the right in tertiary text; invalid state shows danger border and message below |
-| `strata-select`, `strata-combobox` | Single, multiple, searchable | Keyboard type-ahead; options show icon and secondary text where useful |
+| `strata-select`, `strata-combobox` | Select: single or multiple; combobox: searchable, single | A 28 px field showing the chosen option's icon and label and a chevron. The list is on the overlay layer with the popover's look and 4 px padding, while focus stays on the control. 28 px rows, a check marking the choice (a box when multiple); options show icon and secondary text where useful, and a disabled option shows its reason. Type-ahead matches by prefix and clears after 1 s; nothing commits while the list is closed, and Tab commits only an option a key moved to. The combobox filters by substring and shows at most 50 matches ([ADR 0031](../../adr/0031-select-combobox-unit-dropdown-and-icon-button.md)) |
 | `strata-checkbox`, `strata-switch` | Standard | Switch applies immediately; checkbox needs a Save or Apply |
 | `strata-segmented` | 2–5 options | For modes and views, such as Logical, Deployment, Data flow |
 | `strata-slider` | Continuous or stepped | Paired with an input for exact values |
@@ -39,8 +39,10 @@ These follow [ADR 0028](../../adr/0028-control-visuals-and-tokens-for-the-kit.md
 - **Switch.** A 28 x 16 px track, `--st-radius-full`, with a 12 px thumb: off, a subtle track and a `--st-color-text-secondary` thumb at the start; on, an accent track and a `--st-color-text-on-accent` thumb at the end. The thumb moves over `--st-duration-base`, at once under reduced motion. Space and Enter toggle.
 - **Segmented control.** A `--st-color-bg-subtle` track, `--st-radius-md`, 2 px padding; segments `--st-radius-sm`. The selected segment has an accent-subtle fill and an accent label at weight 600. It is a radio group: Tab enters at the selected segment, and the arrows move and select.
 - **Slider.** A 2 px `--st-color-border-control` track filled to the value in accent, and a 12 px thumb with a surface fill and a 2 px accent ring; stepped sliders show 1 x 6 px ticks. Arrows move one step, Shift+Arrow and Page Up or Down ten, Home and End the ends. It carries a unit input for exact values.
+- **Option rows.** The active option, moved by the pointer or the keys, has a `--st-color-bg-subtle` fill, and once a key has moved it an inset focus ring. The selected option has an `--st-color-accent-subtle` fill and an accent check; in a multiple list each option has a 16 px box outlined in `--st-color-border-strong`. A disabled option's label, icon and reason are `--st-color-text-tertiary`, and it is never chosen ([ADR 0031](../../adr/0031-select-combobox-unit-dropdown-and-icon-button.md)).
+- **Pressed icon buttons.** An `--st-color-accent-subtle` fill, the icon in `--st-color-accent`, and a 2 px accent mark inset 4 px from the sides and 2 px above the bottom edge, the cue that is not colour. Pressed and disabled: the variant's rest fill, a tertiary icon and a `--st-color-border-default` mark ([ADR 0031](../../adr/0031-select-combobox-unit-dropdown-and-icon-button.md)).
 - **Keys.** A control keeps the keys it handles from the app's shortcuts. A held toggle key toggles once, and keys that confirm text being composed are left to the composition.
-- **Forced colours.** In `forced-colors` mode, focus rings use `Highlight`; a checked box, a switch that is on, the selected segment and a slider's fill use `Highlight` with `HighlightText`; and disabled controls use `GrayText` (§10).
+- **Forced colours.** In `forced-colors` mode, focus rings use `Highlight`; a checked box, a switch that is on, the selected segment, a slider's fill, a selected or checked option and a pressed icon button use `Highlight` with `HighlightText`; and disabled controls use `GrayText` (§10).
 
 ## Property grid (`strata-property-grid`)
 
@@ -64,6 +66,8 @@ The inspector's main surface, and the most-used component after the canvas.
 ## Unit input (`strata-unit-input`)
 
 Numbers are always entered with a unit. The unit sits inside the field and becomes a dropdown when alternatives exist (ms, s, min). Typing `2s` into a millisecond field converts it to 2,000 ms: the field shows `2,000` beside `ms` and stores 2000. A bare number takes the field's unit, and Up and Down step it by 1 in that unit, Shift by 10. The stored value is always canonical (Engineering Guidelines §8).
+
+The units offered: duration ms, s, min, h and d; size B, KB, MB, GB and TB, decimal; rate /s, /min and /h; bandwidth bps, kbps, Mbps and Gbps; none for percentages, times and money. A `units` attribute overrides the list. The unit is the field's second tab stop, named "Timeout unit" for a Timeout field. Choosing a unit re-expresses the stored value: 2,000 ms becomes `2` beside `s` and still stores 2000, so only the view changes, never the model. Numbers keep at least three significant digits, so a value that is not zero never shows `0`, and stepping moves whole display units in canonical units ([ADR 0031](../../adr/0031-select-combobox-unit-dropdown-and-icon-button.md)).
 
 ## Distribution input (`strata-distribution-input`)
 
@@ -105,7 +109,7 @@ A 40 px bar across the top of the canvas, visible in every mode. From left to ri
 | Group | Controls |
 | --- | --- |
 | Run | Play/Pause toggle, Stop, Restart, Run to end |
-| Step | Step back, count field (default 1), step unit menu (Event, Hop, Followed hop, Method call, Time), Step forward, Step into, Step out |
+| Step | Step back, count field (default 1), step unit select (Event, Hop, Followed hop, Method call, Time), Step forward, Step into, Step out |
 | Speed | Segmented control: 0.1×, 1×, 10×, Max |
 | Scope | Chip showing the current scope, such as "Selection, 4 components"; click to change |
 | Status | Run state and simulated time, such as "Paused at t = 31.204 s" |
