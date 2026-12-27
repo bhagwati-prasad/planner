@@ -18,13 +18,39 @@
 Write these tests first, in `packages/ui/test/icons.spec.js`. Run them and confirm each one fails for the reason it describes, not because of a syntax error or a missing file. Only then write the implementation.
 
 - [ ] Each icon matches its visual snapshots at 16 and 20 px in light, dark and contrast themes
-- [ ] An icon with a label is announced as an image with that name, and one without is hidden from assistive technology
-- [ ] Icons draw from `file://` with no request for a sprite file
+- [x] An icon with a label is announced as an image with that name, and one without is hidden from assistive technology
+- [x] Icons draw from `file://` with no request for a sprite file
 
 ## Done when
 
 - [ ] Every test above passes, and no test was weakened, skipped or deleted to get there
 - [ ] `npm run check` passes
-- [ ] New or changed public APIs have JSDoc, and facade methods have help metadata
+- [x] New or changed public APIs have JSDoc, and facade methods have help metadata
 - [ ] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
 - [ ] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
+
+## Notes
+
+- **What was built.** `packages/ui/src/elements/kit/icons.js` is the sprite: each icon's shapes on a 16-unit grid, kept within 1.75..14.25 so a 1.5 unit stroke leaves 1 px of padding, on a prototype-free object. `kit/icon.js` is `<strata-icon name label size>`. The shapes are drawn in the element's own shadow root, because an SVG `<use>` cannot reach a symbol in another tree. The 20 px variant (`size="20"`) scales the drawing and keeps the stroke at 1.5 px with `vector-effect: non-scaling-stroke`. The shell's element index imports it, so the offline app carries it.
+- **Delivery.** §13 asks for a sprite inlined into the page so `file://` pages fetch no sprite file. The sprite ships in the app's own script, and the file:// test confirms no sprite request in every engine.
+- **The set.** check, chevron-down, close, search, and §3's status icons: info (an "i" in a circle), success (a check in a circle), warning (a triangle) and danger (an octagon). The points of "i" and "!" stand at least a pixel clear of their stems at 16 px, which a test checks.
+- **Tests.** `icons.spec.js` has five tests plus 4 visual tests:
+  - geometry: size, the drawn 1.5 px stroke at both sizes, colour (dots included) and padding;
+  - the points' clearance;
+  - names and labels;
+  - `hidden` and unknown names, including those every object inherits;
+  - the offline app from file://.
+
+  Mutation checks reverted each behaviour, and its test failed.
+- **Review.** An adversarial review confirmed 5 findings and refuted 5. Each was reproduced by a failing test before its fix:
+  - the warning icon's "!" blurred into one bar at 16 px;
+  - names such as `constructor` threw instead of drawing nothing;
+  - `hidden` did not hide an icon;
+  - the drawn stroke at 20 px, the dots' colour and the padding at 20 px were untested;
+  - the README and the sprite's JSDoc lagged.
+- **Left for later.** 0515's icon button and 0504d's tree chevron add names to the sprite as they need them; component icons (24 px, §13) come with the library panel.
+- **Sizes.** strata-ui is 173.6 KB of 220 KB.
+
+## Remaining
+
+- The 4 visual baselines, one per theme with every icon at 16 and 20 px: rendered with CI's Chromium by the Candidate baselines workflow, for the human's approval, then committed unchanged.

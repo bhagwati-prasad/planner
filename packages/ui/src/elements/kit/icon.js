@@ -19,6 +19,7 @@ const SVG = 'http://www.w3.org/2000/svg'
 const ICON_CSS = `
 :host { display: inline-block; flex: none; width: 16px; height: 16px; vertical-align: middle; }
 :host([size="20"]) { width: 20px; height: 20px; }
+:host([hidden]) { display: none; }
 svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 svg * { vector-effect: non-scaling-stroke; }
 .dot { fill: currentColor; stroke: none; }
@@ -46,6 +47,7 @@ export class StrataIcon extends StrataElement {
 
   update() {
     const svg = /** @type {SVGSVGElement} */ (this.shadowRoot?.querySelector('svg'))
+    // The sprite has no prototype, so only its own names draw.
     const shapes = ICONS[this.getAttribute('name') ?? ''] ?? []
     svg.replaceChildren(
       ...shapes.map(({ tag, ...attributes }) => {
