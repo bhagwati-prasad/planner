@@ -9,6 +9,7 @@ import './inspector.js'
 import './dock.js'
 import './palette.js'
 import './menu.js'
+import './kit/icon.js'
 import { DEFAULT_CONFIG } from './app.js'
 
 export { StrataApp, DEFAULT_CONFIG } from './app.js'
