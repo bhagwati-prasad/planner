@@ -23,14 +23,42 @@
 
 Write these tests first, in `packages/ui/test/kit-select.spec.js`. Run them and confirm each one fails for the reason it describes, not because of a syntax error or a missing file. Only then write the implementation.
 
-- [ ] An icon button has an accessible name, and its tooltip shows its shortcut: the name is its label; its own tooltip shows the label and the shortcut and describes nothing; its description is the shortcut alone, or the reason and the shortcut when it is disabled; and a page tooltip given to it replaces its own
-- [ ] An icon button is fully keyboard-operable and passes axe with no serious violations in the light, dark, contrast-light and contrast-dark themes: Enter and Space activate it; a disabled one ignores them and gives its reason; a toggle flips `aria-pressed` and reports `strata:value-changed`; and changing its icon or label keeps focus
+- [x] An icon button has an accessible name, and its tooltip shows its shortcut: the name is its label; its own tooltip shows the label and the shortcut and describes nothing; its description is the shortcut alone, or the reason and the shortcut when it is disabled; and a page tooltip given to it replaces its own
+- [x] An icon button is fully keyboard-operable and passes axe with no serious violations in the light, dark, contrast-light and contrast-dark themes: Enter and Space activate it; a disabled one ignores them and gives its reason; a toggle flips `aria-pressed` and reports `strata:value-changed`; and changing its icon or label keeps focus
 - [ ] The icon button matches its visual snapshots in light, dark and contrast themes: its variants and sizes, pressed, disabled, pressed and disabled, and a shown tooltip
 
 ## Done when
 
 - [ ] Every test above passes, and no test was weakened, skipped or deleted to get there
 - [ ] `npm run check` passes
-- [ ] New or changed public APIs have JSDoc, and facade methods have help metadata
+- [x] New or changed public APIs have JSDoc, and facade methods have help metadata
 - [ ] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
 - [ ] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
+
+## Notes
+
+- **What was built.** `packages/ui/src/elements/kit/icon-button.js` is `<strata-icon-button>`, extending `strata-button` (`button.js` now exports `BUTTON_CSS`). It owns a `strata-tooltip` in its root in the new `type="label"` mode, and names its button by `label`. A hidden span holds its description: the shortcut, or the reason and the shortcut. `KitControl` gained an `ownTooltip` hook, so `showDisabled()` routes a reason into that tooltip, and no other control is affected.
+- **The label mode** (`tooltip.js`) is hidden from assistive technology and describes nothing, unless it shows a disabled control's reason, which is always its description.
+- **Clicks.** A press on the button's own tooltip, which can be hovered, goes no further than the control.
+- **Looks.**
+  - Ghost is the default, with secondary and primary variants, at 24, 28 or 32 px squares. The host is exactly the button's size.
+  - Pressed shows accent-subtle, an accent icon and a 2 px accent mark, 4 px from the sides and 2 px above the outer edge in every theme. In the contrast themes a secondary button's 2 px border meets the mark.
+  - In forced colours, pressed is Highlight with HighlightText, and disabled is GrayText.
+- **Tests.** `kit-select.spec.js` has the task's three tests, plus four more for the review's findings: the tooltip press, label tooltips on disabled controls, sizes and the mark, the expanded ghost fill, and forced colours. The 4 visual tests share one sheet per theme. Mutation checks reverted each behaviour, and its test failed (19 in all).
+- **Review.** An adversarial review confirmed 8 findings and refuted 1. Each was reproduced by a failing test before its fix:
+  - a press on the own tooltip reached the page as a button click;
+  - the forced-colours rules lost on specificity;
+  - the mark was measured inside the border;
+  - a small host was 24 x 26;
+  - a disabled explicit-ghost button with an open popover showed a fill;
+  - a label tooltip a page gave a disabled control hid its reason;
+  - one assertion passed without its behaviour.
+- **Corrected expectations in my own uncommitted tests.**
+  - Playwright will not click an `aria-disabled` button without `force: true`.
+  - A toggle's Space and Enter are clicks.
+  - Chromium's emulated forced colours give HighlightText and Canvas the same value, so the test compares raw system colours.
+- **Sizes.** strata-ui is 178.6 KB of 220 KB. The icon button is about 3.9 KB minified, mostly CSS, which the minifier leaves as written.
+
+## Remaining
+
+- The 4 visual baselines, one per theme: rendered with CI's Chromium by the Candidate baselines workflow, for the human's approval, then committed unchanged.
