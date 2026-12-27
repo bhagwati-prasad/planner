@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | done | [0503](../M05-shell/0503-kit-controls.md) |
 
 ## Read first
 
@@ -32,15 +32,15 @@ Write these tests first, in `packages/ui/test/place.test.js` (Node) and `package
 - [x] A popover opens below its trigger and flips above it near the bottom of the viewport; a click inside keeps it open, a kit control's shadow root included; Escape or a pointer-down outside closes it and returns focus to its trigger; a nested popover closes alone on Escape; and a popover opened from a panel with `transform` and `overflow: hidden` is neither clipped nor painted under it
 - [x] With `page.clock`, a tooltip shows 500 ms after the pointer rests on its anchor (not at 499 ms) and at once on keyboard focus, stays while the pointer moves onto it, and hides on blur and on Escape without moving focus (WCAG 1.4.13); it is its anchor's accessible description, shortcut included; and a disabled button, and a disabled slider's exact field, give their reason that way, with no title
 - [x] An open popover (with fields, and nested) and a shown tooltip (plain, with a shortcut, and a disabled reason) pass axe with no serious violations in the light, dark, contrast-light and contrast-dark themes
-- [ ] The open popover and the shown tooltip match their visual snapshots in the four themes (8 baselines), clipped to a page region holding the trigger and the overlay
+- [x] The open popover and the shown tooltip match their visual snapshots in the four themes (8 baselines), clipped to a page region holding the trigger and the overlay
 
 ## Done when
 
-- [ ] Every test above passes, and no test was weakened, skipped or deleted to get there
-- [ ] `npm run check` passes
+- [x] Every test above passes, and no test was weakened, skipped or deleted to get there
+- [x] `npm run check` passes
 - [x] New or changed public APIs have JSDoc, and facade methods have help metadata
-- [ ] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
-- [ ] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
+- [x] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
+- [x] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
 
 ## Notes
 
@@ -79,9 +79,11 @@ Write these tests first, in `packages/ui/test/place.test.js` (Node) and `package
   It also found four of the first round's fixes untested. A test now covers each, and each test failed when its fix was reverted.
 
   The first review also caught the rule breaches: the warm-window timer now compares times instead of outliving its element, the custom properties follow eng §5, and the layer has JSDoc examples and a README section.
+- **Baselines.** CI's Chromium rendered the 8 visual baselines, a popover and a tooltip in four themes, through the Candidate baselines workflow. The human approved them, and they were committed unchanged, with checksums checked against the download. Later fixes changed no styles. Downloading them needed GitHub's artifact storage hosts in the `planner` environment; the host changes from run to run.
+- **Checks.** Locally:
+  - format, lint, typecheck, the 796 Node tests, build, size and licences;
+  - every non-visual Chromium browser test, and the 46 older browser tests.
+
+  Firefox, WebKit and the visual tests run first in CI, on the pull request.
 - **Left for later.** 0504b's dialog uses `showModal()` on the layer and closes transient overlays outside it; 0504c settles how toasts reach a modal dialog; 0515's icon button owns its tooltip. Firefox and WebKit are checked first by CI.
 - **Sizes.** strata-ui is 152.7 KB of 220 KB.
-
-## Remaining
-
-- The 8 visual baselines: rendered with CI's Chromium by the Candidate baselines workflow, for the human's approval, then committed unchanged. Until then the visual tests have no baselines.

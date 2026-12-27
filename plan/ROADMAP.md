@@ -129,7 +129,7 @@ The Web Components UI over the facade: tokens, kit, layout, canvas adapter, libr
 - [x] [0501 Design tokens, themes and fonts](M05-shell/0501-tokens-themes.md) (after 0007)
 - [x] [0502 StrataElement base class and shell config](M05-shell/0502-strata-element.md) (after 0501, 0115)
 - [x] [0503 UI kit: controls](M05-shell/0503-kit-controls.md) (after 0502)
-- [ ] [0504a UI kit: overlay layer, popover and tooltip](M05-shell/0504a-kit-overlays.md) (after 0503)
+- [x] [0504a UI kit: overlay layer, popover and tooltip](M05-shell/0504a-kit-overlays.md) (after 0503)
 - [ ] [0504b UI kit: dialog, tabs and count badge](M05-shell/0504b-kit-dialog-tabs.md) (after 0504a)
 - [ ] [0514 Icons: strata-icon and the interface sprite](M05-shell/0514-icons.md) (after 0502)
 - [ ] [0515 UI kit: select, combobox, unit dropdown and icon button](M05-shell/0515-kit-select.md) (after 0503, 0504a, 0514)
