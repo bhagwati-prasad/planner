@@ -12,6 +12,7 @@
  */
 import { define, fill, h } from '../base.js'
 import { KitControl } from './control.js'
+import { Roving } from './roving.js'
 
 const SEGMENTED_CSS = `
 .content { display: inline-flex; gap: var(--st-space-1); padding: var(--st-space-1); border-radius: var(--st-radius-md); background: var(--st-color-bg-subtle); }
@@ -41,6 +42,13 @@ export class StrataSegmented extends KitControl {
   /** The options the segments show, as a string, so they are made again only when it changes. */
   #shown = ''
 
+  /** The roving tab stop: on the selected segment, else the first; the arrows move and select. */
+  #roving = new Roving({
+    items: () => /** @type {HTMLElement[]} */ ([...this.content.children]),
+    stop: () => this.#segment(this.value),
+    moved: segment => this.#select(segment.dataset.value ?? '', true),
+  })
+
   /** The selected segment's value. Setting it reports nothing. */
   get value() {
     return this.getAttribute('value') ?? ''
@@ -67,16 +75,7 @@ export class StrataSegmented extends KitControl {
       attributeFilter: ['value'],
     })
     this.cleanup(() => watch.disconnect())
-    const move = (/** @type {number|'first'|'last'} */ to) => () => this.#move(to)
-    this.keys(this.content, {
-      ArrowRight: move(1),
-      ArrowDown: move(1),
-      ArrowLeft: move(-1),
-      ArrowUp: move(-1),
-      Home: move('first'),
-      End: move('last'),
-      ' ': move(0),
-    })
+    this.keys(this.content, { ...this.#roving.keys, ' ': () => this.#roving.move(0) })
     this.listen(this.content, 'click', (/** @type {MouseEvent} */ event) => {
       const segment = /** @type {HTMLElement} */ (event.target).closest('[role="radio"]')
       if (segment) this.#select(/** @type {HTMLElement} */ (segment).dataset.value ?? '', false)
@@ -91,7 +90,6 @@ export class StrataSegmented extends KitControl {
     else this.removeAttribute('aria-label')
     this.showDisabled(this)
     const options = this.options
-    const selected = options.some(o => o.value === this.value) ? this.value : options[0]?.value
     // The segments are made again only when the options change, so focus stays where it is.
     const shown = JSON.stringify(options)
     if (shown !== this.#shown) {
@@ -110,11 +108,9 @@ export class StrataSegmented extends KitControl {
       )
       if (at >= 0) /** @type {HTMLElement|undefined} */ (this.content.children[at])?.focus()
     }
-    for (const segment of /** @type {HTMLElement[]} */ ([...this.content.children])) {
-      const value = segment.dataset.value
-      segment.tabIndex = value === selected ? 0 : -1
-      segment.setAttribute('aria-checked', String(value === this.value))
-    }
+    for (const segment of /** @type {HTMLElement[]} */ ([...this.content.children]))
+      segment.setAttribute('aria-checked', String(segment.dataset.value === this.value))
+    this.#roving.update()
   }
 
   /** @param {string} value @returns {HTMLElement|null} */
@@ -124,25 +120,6 @@ export class StrataSegmented extends KitControl {
         .../** @type {NodeListOf<HTMLElement>} */ (this.content.querySelectorAll('[role="radio"]')),
       ].find(el => el.dataset.value === value) ?? null
     )
-  }
-
-  /**
-   * Moves to a segment, by an offset from the focused one (wrapping) or to an end, and selects it.
-   * @param {number|'first'|'last'} to
-   */
-  #move(to) {
-    const values = this.options.map(o => o.value)
-    if (!values.length) return
-    const focused = this.shadowRoot?.activeElement
-    const from = values.indexOf(focused instanceof HTMLElement ? (focused.dataset.value ?? '') : '')
-    const at = from < 0 ? Math.max(0, values.indexOf(this.value)) : from
-    const index =
-      to === 'first'
-        ? 0
-        : to === 'last'
-          ? values.length - 1
-          : (at + to + values.length) % values.length
-    this.#select(values[index], true)
   }
 
   /**
