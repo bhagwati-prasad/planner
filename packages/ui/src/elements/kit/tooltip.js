@@ -11,7 +11,9 @@
  * It is always its anchor's accessible description, shown or not, on the part that takes focus: by
  * `aria-describedby` when they share a tree, and otherwise, hidden from assistive technology
  * itself, by `aria-description`. On a kit control that is disabled, its text gives way to the
- * control's reason and its shortcut stays (ADR 0029).
+ * control's reason and its shortcut stays (ADR 0029). With `type="label"` it is the visible label of
+ * an icon-only control, whose name it already is: it describes nothing and is hidden from assistive
+ * technology, and the control gives its own description (ADR 0031).
  *
  *   <button id="save">Save</button>
  *   <strata-tooltip for="save" shortcut="Ctrl+S">Save to file</strata-tooltip>
@@ -94,7 +96,7 @@ const disabled = el => el.getAttribute('aria-disabled') === 'true' || el.matches
 export class StrataTooltip extends KitOverlay {
   static css = TOOLTIP_CSS
   static template = TOOLTIP_TEMPLATE
-  static observedAttributes = ['for', 'shortcut']
+  static observedAttributes = ['for', 'shortcut', 'type']
 
   /** @type {import('./layer.js').Overlay} */
   #overlay = { surface: this, anchor: () => this.anchor, dismiss: why => this.#dismiss(why) }
@@ -226,6 +228,12 @@ export class StrataTooltip extends KitOverlay {
   #describe() {
     const anchor = this.#wired
     if (!anchor) return
+    // A label is its anchor's name already, so it describes nothing.
+    if (this.getAttribute('type') === 'label') {
+      this.#undescribe()
+      this.setAttribute('aria-hidden', 'true')
+      return
+    }
     const part = focusPart(anchor)
     if (part !== this.#described) this.#undescribe()
     this.#described = part

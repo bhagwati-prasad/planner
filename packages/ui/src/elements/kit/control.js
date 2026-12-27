@@ -60,6 +60,15 @@ export class KitControl extends StrataElement {
     return this.#part ?? this
   }
 
+  /**
+   * A tooltip of the control's own that shows its disabled reason in place of a second one, as an
+   * icon button's label tooltip does (ADR 0031): none unless a control has one.
+   * @returns {import('./tooltip.js').StrataTooltip|null}
+   */
+  get ownTooltip() {
+    return null
+  }
+
   /** Why the control is disabled, shown as its tooltip (design system §7). */
   get reason() {
     return this.getAttribute('reason') ?? ''
@@ -82,8 +91,9 @@ export class KitControl extends StrataElement {
 
   /**
    * Marks the focusable part disabled or not. Disabled, its reason is its tooltip and accessible
-   * description: in the tooltip the page gave the control, whose shortcut stays, or else in one of
-   * its own beside the part. A title the page gave the control with the same text stands for it.
+   * description: in the tooltip the page gave the control, whose shortcut stays, else in the
+   * control's own tooltip (`ownTooltip`), else in one beside the part made for the reason. A title
+   * the page gave the control with the same text stands for it.
    * @param {Element} part
    */
   showDisabled(part) {
@@ -95,8 +105,10 @@ export class KitControl extends StrataElement {
     const reason = this.disabled && this.reason !== this.title ? this.reason : ''
     const given = tooltipFor(this)
     if (given && given.reason !== reason) given.reason = reason
+    const own = given ? null : this.ownTooltip
+    if (own && own.reason !== reason) own.reason = reason
     // Giving the reason can move the tooltip away, so it is looked up again.
-    if (!reason || tooltipFor(this)) {
+    if (!reason || tooltipFor(this) || own) {
       this.#tip?.remove()
       this.#tip = null
       return

@@ -11,7 +11,8 @@
 import { define } from '../base.js'
 import { KitControl } from './control.js'
 
-const BUTTON_CSS = `
+/** The button's styles, which <strata-icon-button> builds on. */
+export const BUTTON_CSS = `
 button { display: inline-flex; align-items: center; justify-content: center; gap: var(--st-space-3); height: var(--st-control-standard); padding: 0 var(--st-space-5); margin: 0; border-radius: var(--st-radius-sm); border: var(--st-stroke-control) solid var(--st-color-border-control); background: var(--st-color-bg-surface); color: var(--st-color-text-primary); font: var(--st-type-label); white-space: nowrap; cursor: pointer; transition: background-color var(--st-duration-fast) var(--st-ease-standard), border-color var(--st-duration-fast) var(--st-ease-standard); }
 :host([size="sm"]) button { height: var(--st-control-compact); padding: 0 var(--st-space-4); }
 :host([size="lg"]) button { height: var(--st-control-large); padding: 0 var(--st-space-6); }
