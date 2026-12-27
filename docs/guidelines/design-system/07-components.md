@@ -13,14 +13,14 @@ Every component is a `strata-*` custom element styled only with tokens. The tabl
 | `strata-checkbox`, `strata-switch` | Standard | Switch applies immediately; checkbox needs a Save or Apply |
 | `strata-segmented` | 2–5 options | For modes and views, such as Logical, Deployment, Data flow |
 | `strata-slider` | Continuous or stepped | Paired with an input for exact values |
-| `strata-tabs` | Underline | 2 px accent underline on the active tab; no pill tabs |
+| `strata-tabs` | Underline | 2 px accent underline on the active tab over a hairline divider; no pill tabs. Labels text-secondary, text-primary on hover, semibold when selected; 0 12 px padding, filling the strip's height (32 px by default). One tab stop; arrows move and wrap. Panels show at once, so selecting follows focus, except panel-less mode tabs, which select on Enter or Space. A strip that overflows scrolls sideways ([ADR 0030](../../adr/0030-dialog-tabs-and-count-badge.md)) |
 | `strata-tree` | Project tree, outline view | Arrow-key navigation, type-ahead, stratum swatch per system |
 | `strata-table` | Standard, compact | 32 or 28 px rows; sticky header; right-aligned tabular numbers; virtualised over 200 rows; no zebra stripes |
-| `strata-badge`, `strata-chip`, `strata-tag` | Count, status, tag | Count badges are 16 px pills; status chips always include an icon |
+| `strata-badge`, `strata-chip`, `strata-tag` | Count, status, tag | Count badges are 16 px neutral pills (text-secondary on bg-subtle), `99+` above 99 and hidden at zero; a tab with one is named "Problems, 3". Status chips always include an icon |
 | `strata-tooltip` | Standard | Inverted colours (`--st-color-bg-inverse`), 12 px text, 280 px max, 4 px above its anchor; 500 ms delay on hover and none on keyboard focus, at once between neighbours; stays while hovered or focused, hides 100 ms after, and on Escape; shows the shortcut; its anchor's accessible description ([ADR 0029](../../adr/0029-overlays-in-the-top-layer.md)) |
 | `strata-menu` | Context, dropdown | 28 px items with icon, label and shortcut; destructive items last, separated |
 | `strata-popover` | Anchored | Elevation 1, lg radius, 12 px padding, 400 px max, 4 px below its trigger and flipped above when there is no room; a non-modal dialog that takes focus and closes on Escape, an outside click or when focus leaves it, giving focus back to its trigger; nests ([ADR 0029](../../adr/0029-overlays-in-the-top-layer.md)) |
-| `strata-dialog` | 480, 640, 800 px | Title, body, right-aligned footer with the primary action rightmost; Escape closes unless there are unsaved changes |
+| `strata-dialog` | 480, 640, 800 px | Title, body, right-aligned footer with the primary action rightmost; xl radius, elevation 2, 24 px padding, a body that scrolls, and the scrim behind. Modal: Tab cycles inside it, keys stay inside it, and focus returns to its opener. Escape closes it; with unsaved changes, Escape asks "Discard unsaved changes?" in the footer and never discards. No close button in R0, and a press on the backdrop does nothing ([ADR 0030](../../adr/0030-dialog-tabs-and-count-badge.md)) |
 | `strata-toast` | Info, success, warning, error | Bottom right, 360 px, three at most; closes after 5 s except errors; includes Undo after destructive actions |
 | `strata-empty` | Panel, canvas, full page | Title, one sentence, one primary action |
 | `strata-skeleton`, `strata-progress` | Inline, bar | Skeletons for content over 300 ms; progress bars for runs and exports |

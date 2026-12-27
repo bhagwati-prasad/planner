@@ -46,7 +46,7 @@ Internals: `d3-zoom` for pan and zoom, `d3-drag` for moves and connections, a sp
 ## Workspace layout
 
 - **Left:** library (components, systems, patterns) and the project tree of systems.
-- **Centre:** canvas with breadcrumb and depth column, mode tabs (Design, Simulate, Debug, Test, Docs, Plan), and the run control bar, which is always visible.
+- **Centre:** canvas with breadcrumb and depth column, and the run control bar, which is always visible. The mode tabs (Design, Simulate, Debug, Test, Docs, Plan) sit in the top bar (design system §4, [ADR 0030](../adr/0030-dialog-tabs-and-count-badge.md)).
 - **Right:** inspector with tabs for Properties, State, Methods, Metrics, Comments and Links (ADRs, tickets, tests, docs).
 - **Bottom dock:** Runs, Console, Logs, Trace, Test results and Problems, with the scrubber above them in Simulate and Debug modes.
 

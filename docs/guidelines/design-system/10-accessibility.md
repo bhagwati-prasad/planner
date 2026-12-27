@@ -11,7 +11,7 @@ Strata targets WCAG 2.2 AA across the app, including the canvas.
 
 ## Everywhere
 
-- Focus is always visible: a 2 px focus-token ring with a 2 px offset, never removed.
+- Focus is always visible: a 2 px focus-token ring with a 2 px offset, never removed. Tabs draw it inset, since a scrolling strip would clip it ([ADR 0030](../../adr/0030-dialog-tabs-and-count-badge.md)).
 - Pointer targets are at least 24 x 24 px, including ports and handles, whose hit areas exceed their drawn size.
 - Status, heat and connection kinds never rely on colour alone; icons, line styles and text carry the same meaning.
 - The interface works at 200% browser zoom and with text spacing overrides.
