@@ -2,12 +2,15 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504a](../M05-shell/0504a-kit-overlays.md), [0514](../M05-shell/0514-icons.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | split | [0503](../M05-shell/0503-kit-controls.md), [0504a](../M05-shell/0504a-kit-overlays.md), [0514](../M05-shell/0514-icons.md) |
+
+
+> The human split this task into [0515a](0515a-kit-icon-button.md) (icon button), [0515b](0515b-kit-select.md) (listbox and select), [0515c](0515c-kit-unit-dropdown.md) (unit dropdown) and [0515d](0515d-kit-combobox.md) (combobox), after accepting [ADR 0031](../../docs/adr/0031-select-combobox-unit-dropdown-and-icon-button.md). Its four tests are shared out between them. This file is kept for the record.
 
 ## Read first
 
 - [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components (`strata-icon-button`, `strata-select`, `strata-combobox`, `strata-tooltip`, `strata-popover`), Unit input
-- [ADR 0031 Select, combobox and unit dropdown on one listbox overlay, and an icon button that owns its tooltip](../../docs/adr/0031-select-combobox-unit-dropdown-and-icon-button.md): proposed; the human decides it before any implementation
+- [ADR 0031 Select, combobox and unit dropdown on one listbox overlay, and an icon button that owns its tooltip](../../docs/adr/0031-select-combobox-unit-dropdown-and-icon-button.md): accepted
 
 ## Goal
 

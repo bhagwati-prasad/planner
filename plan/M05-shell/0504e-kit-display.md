@@ -15,7 +15,7 @@
 The static display pieces, styled only with tokens:
 
 - `strata-chip`, a status chip (always with 0514's status icon and words) or an interactive one, which is a button;
-- `strata-tag`, text tags; removable tags are out of scope, since they would need 0515's icon button;
+- `strata-tag`, text tags; removable tags are out of scope, since they would need 0515a's icon button;
 - `strata-empty`, in panel, canvas and full-page forms, with a title, one sentence and one primary action;
 - `strata-skeleton`, inline and block, only for content that takes over 300 ms;
 - `strata-progress`, as a bar or inline, determinate or indeterminate;
