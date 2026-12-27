@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0502](../M05-shell/0502-strata-element.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | done | [0502](../M05-shell/0502-strata-element.md) |
 
 ## Read first
 
@@ -17,17 +17,17 @@
 
 Write these tests first, in `packages/ui/test/icons.spec.js`. Run them and confirm each one fails for the reason it describes, not because of a syntax error or a missing file. Only then write the implementation.
 
-- [ ] Each icon matches its visual snapshots at 16 and 20 px in light, dark and contrast themes
+- [x] Each icon matches its visual snapshots at 16 and 20 px in light, dark and contrast themes
 - [x] An icon with a label is announced as an image with that name, and one without is hidden from assistive technology
 - [x] Icons draw from `file://` with no request for a sprite file
 
 ## Done when
 
-- [ ] Every test above passes, and no test was weakened, skipped or deleted to get there
-- [ ] `npm run check` passes
+- [x] Every test above passes, and no test was weakened, skipped or deleted to get there
+- [x] `npm run check` passes
 - [x] New or changed public APIs have JSDoc, and facade methods have help metadata
-- [ ] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
-- [ ] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
+- [x] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
+- [x] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
 
 ## Notes
 
@@ -48,9 +48,11 @@ Write these tests first, in `packages/ui/test/icons.spec.js`. Run them and confi
   - `hidden` did not hide an icon;
   - the drawn stroke at 20 px, the dots' colour and the padding at 20 px were untested;
   - the README and the sprite's JSDoc lagged.
+- **Baselines.** CI's Chromium rendered the 4 visual baselines, every icon at 16 and 20 px in each theme, through the Candidate baselines workflow (run 52142682022). The human approved them, and they were committed unchanged, with checksums checked against the download. GitHub stored this run's artifact on a sixth host, which the `planner` environment now allows.
+- **Checks.** Locally:
+  - format, lint, typecheck, the 802 Node tests, build, size and licences;
+  - every non-visual Chromium browser test, and the 46 older browser tests.
+
+  Firefox, WebKit and the visual tests run first in CI, on the pull request.
 - **Left for later.** 0515's icon button and 0504d's tree chevron add names to the sprite as they need them; component icons (24 px, §13) come with the library panel.
 - **Sizes.** strata-ui is 173.6 KB of 220 KB.
-
-## Remaining
-
-- The 4 visual baselines, one per theme with every icon at 16 and 20 px: rendered with CI's Chromium by the Candidate baselines workflow, for the human's approval, then committed unchanged.
