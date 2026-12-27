@@ -1,12 +1,13 @@
 // @ts-check
 // Browser-side scenes for kit-overlays.spec.js (task 0504a): popovers and tooltips as a page
 // would write them, with the scenes' own layout in a stylesheet the document adopts (no style
-// attributes, for the strict CSP).
+// attributes, for the strict CSP). Plain buttons take the theme's tokens: each engine's own
+// button colours differ, and WebKit's fail contrast under a dark scheme.
 import { make } from './kit-fixtures.js'
 
 const SCENE_CSS = `
 .scene { display: flex; align-items: center; gap: 12px; padding: 16px; width: max-content; background: var(--st-color-bg-surface); color: var(--st-color-text-primary); font: var(--st-type-body); }
-.scene button { min-width: 32px; min-height: 28px; }
+.scene button { min-width: 32px; min-height: 28px; padding: 0 var(--st-space-4); border: var(--st-stroke-control) solid var(--st-color-border-control); border-radius: var(--st-radius-sm); background: var(--st-color-bg-surface); color: var(--st-color-text-primary); font: var(--st-type-label); }
 .fields { display: grid; gap: 8px; justify-items: start; }
 .roomy { flex-wrap: wrap; width: 880px; row-gap: 56px; padding-top: 64px; padding-left: 64px; }
 .mid { position: fixed; left: 40px; top: 400px; }
