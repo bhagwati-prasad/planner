@@ -79,7 +79,7 @@ Write these tests first, in `packages/ui/test/place.test.js` (Node) and `package
   It also found four of the first round's fixes untested. A test now covers each, and each test failed when its fix was reverted.
 
   The first review also caught the rule breaches: the warm-window timer now compares times instead of outliving its element, the custom properties follow eng §5, and the layer has JSDoc examples and a README section.
-- **Baselines.** CI's Chromium rendered the 8 visual baselines, a popover and a tooltip in four themes, through the Candidate baselines workflow. The human approved them, and they were committed unchanged, with checksums checked against the download. Later fixes changed no styles. Downloading them needed GitHub's artifact storage hosts in the `planner` environment; the host changes from run to run.
+- **Baselines.** CI's Chromium rendered the 8 visual baselines, a popover and a tooltip in four themes, through the Candidate baselines workflow. The human approved them, and they were committed unchanged, with checksums checked against the download. Later fixes changed no styles. On the pull request, CI's WebKit then failed contrast on the test page's plain buttons in the dark themes, which took WebKit's own colours. They now take the theme's tokens, and the human approved the four re-rendered tooltip baselines (run 52076622063); the popover ones came out byte-identical. Downloading them needed GitHub's artifact storage hosts in the `planner` environment; the host changes from run to run.
 - **Checks.** Locally:
   - format, lint, typecheck, the 796 Node tests, build, size and licences;
   - every non-visual Chromium browser test, and the 46 older browser tests.
