@@ -17,7 +17,6 @@
 /** The keys each axis moves by. */
 const AXES = /** @type {const} */ ({
   horizontal: { ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last' },
-  vertical: { ArrowDown: 1, ArrowUp: -1, Home: 'first', End: 'last' },
   both: { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' },
 })
 
@@ -54,8 +53,6 @@ export class Roving {
   #stop
   /** @type {(item: HTMLElement) => void} */
   #moved
-  /** @type {(item: HTMLElement) => boolean} */
-  #skip
   /** @type {keyof typeof AXES} */
   #axis
 
@@ -67,16 +64,13 @@ export class Roving {
    * @param {(item: HTMLElement) => void} [options.moved]  what a move does once focus is on the
    *   item: select it (segmented, tabs with automatic activation) or nothing
    * @param {keyof typeof AXES} [options.axis]  which arrows move: 'both' (a radio group, the
-   *   default), 'horizontal' (a tab list) or 'vertical'
-   * @param {(item: HTMLElement) => boolean} [options.skip]  items the arrows pass over; none by
-   *   default, since a disabled item stays reachable and gives its reason
+   *   default) or 'horizontal' (a tab list). A disabled item stays reachable and gives its reason.
    */
-  constructor({ items, stop, moved = () => {}, axis = 'both', skip = () => false }) {
+  constructor({ items, stop, moved = () => {}, axis = 'both' }) {
     this.#items = items
     this.#stop = stop
     this.#moved = moved
     this.#axis = axis
-    this.#skip = skip
   }
 
   /**
@@ -93,7 +87,7 @@ export class Roving {
   update() {
     const items = this.#items()
     const stop = this.#stop()
-    const holder = stop && items.includes(stop) ? stop : items.find(i => !this.#skip(i))
+    const holder = stop && items.includes(stop) ? stop : items[0]
     for (const item of items) item.tabIndex = item === holder ? 0 : -1
   }
 
@@ -111,7 +105,7 @@ export class Roving {
     })
     const stop = this.#stop()
     const from = focused >= 0 ? focused : stop ? items.indexOf(stop) : -1
-    const index = rovingIndex(items.length, from, to, i => this.#skip(items[i]))
+    const index = rovingIndex(items.length, from, to)
     const item = items[index]
     if (!item) return
     item.focus()

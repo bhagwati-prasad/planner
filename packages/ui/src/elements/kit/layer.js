@@ -77,9 +77,10 @@ export const isOpen = overlay => stackOf(overlay.surface.ownerDocument).includes
  */
 export function open(overlay) {
   const doc = overlay.surface.ownerDocument
+  // Overlays holding the modal, such as a popover it sits in, stay: it would vanish with them.
   const dismissed = overlay.modal
     ? stackOf(doc)
-        .filter(o => !o.modal)
+        .filter(o => !o.modal && !within(overlay.anchor(), o.surface))
         .reverse()
     : []
   for (const o of dismissed) if (isOpen(o)) o.dismiss('modal')
@@ -151,7 +152,8 @@ function escape(doc, event) {
   const focus = deepActive(doc)
   const inside = !focus || within(focus, top.surface)
   top.dismiss('escape')
-  if (inside) top.returnTo?.()?.focus()
+  // An overlay may decline, as a dialog asking about unsaved work does: then focus stays.
+  if (inside && !isOpen(top)) top.returnTo?.()?.focus()
 }
 
 /**
@@ -176,14 +178,17 @@ function kept(stack, path) {
 }
 
 /**
- * A pointer-down closes the open overlays it is outside of. When focus was in one of them, it goes
- * back where the lowest says, unless the press puts it somewhere else.
+ * A pointer-down closes the open overlays it is outside of, above the topmost modal. When focus was
+ * in one of them, it goes back where the lowest says, unless the press puts it somewhere else.
  * @param {Document} doc @param {PointerEvent} event
  */
 function outside(doc, event) {
   const stack = stackOf(doc)
   const keep = kept(stack, event.composedPath())
-  const closing = stack.filter(o => !keep.has(o))
+  // A press never closes a modal, or anything beneath the topmost one.
+  let floor = stack.length - 1
+  while (floor >= 0 && !stack[floor].modal) floor--
+  const closing = stack.filter((o, i) => i > floor && !keep.has(o))
   if (!closing.length) return
   const focus = deepActive(doc)
   const back = closing.find(o => !focus || within(focus, o.surface))?.returnTo?.() ?? null

@@ -1,31 +1,33 @@
 // @ts-check
 /**
- * <strata-tabs> and <strata-tab> (task 0504b, design system §7, ADR 0030): underline tabs with a
- * 2 px accent underline on the selected tab, one tab stop, and the arrows, Home and End moving
- * among them. Each <strata-tab> gives a tab its `value`, `label` and optional `count`, and its
- * content is that tab's panel; only the selected panel shows, and a panel with nothing to focus
- * in it takes a stop of its own. Panels show at once, so selecting follows focus. With
- * `panels="none"`, for the top bar's mode tabs, there are no panels and a tab is selected only
- * with Enter or Space. A disabled tab stays reachable, gives its `reason`, and is never selected.
- * The strip fills its height, 32 px unless the page sets it on `::part(tablist)`, and scrolls
- * sideways when it overflows. The selection is reported as `strata:value-changed`.
+ * <strata-tabs> (task 0504b, design system §7, ADR 0030): underline tabs with a 2 px accent
+ * underline on the selected tab, one tab stop, and the arrows, Home and End moving among them.
+ * Each <strata-tab> child gives a tab its `value`, `label` and optional `count`, and its content is
+ * that tab's panel; only the selected panel shows, and a panel with nothing to focus in it takes a
+ * stop of its own. Panels show at once, so selecting follows focus. With `panels="none"`, for the
+ * top bar's mode tabs, there are no panels and a tab is selected only with Enter or Space. A
+ * disabled tab, or every tab of disabled tabs, stays reachable, gives its `reason`, and is never
+ * selected. The strip fills its height, 32 px unless the page sets it on `::part(tablist)`, and
+ * scrolls sideways when it overflows, keeping the selected tab in view. The selection is reported
+ * as `strata:value-changed`.
  *
  *   <strata-tabs label="Dock" value="console">
  *     <strata-tab value="console" label="Console">…</strata-tab>
  *     <strata-tab value="problems" label="Problems" count="3">…</strata-tab>
  *   </strata-tabs>
  */
-import { StrataElement, define } from '../base.js'
+import { define } from '../base.js'
 import { KitControl } from './control.js'
 import { Roving } from './roving.js'
 import { tabbables } from './focus.js'
 import './badge.js'
+import './tab.js'
 
 const TABS_CSS = `
 :host { display: block; }
-.tablist { display: flex; height: var(--st-control-large); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: var(--st-stroke-hairline) solid var(--st-color-border-subtle); }
+.tablist { display: flex; height: var(--st-control-large); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: var(--st-stroke-hairline) solid var(--st-color-border-subtle); outline: none; }
 .tablist::-webkit-scrollbar { display: none; }
-.tablist[data-more] { mask-image: linear-gradient(to right, #000 calc(100% - var(--st-space-8)), transparent); }
+.tablist[data-more] { mask-image: linear-gradient(to right, var(--st-color-bg-surface) calc(100% - var(--st-space-8)), transparent); }
 [role="tab"] { position: relative; flex: none; display: inline-flex; align-items: center; gap: var(--st-space-3); height: 100%; margin: 0; padding: 0 var(--st-space-5); border: 0; background: none; color: var(--st-color-text-secondary); font: var(--st-type-label); white-space: nowrap; cursor: pointer; transition: color var(--st-duration-base) var(--st-ease-standard); }
 [role="tab"]:hover { color: var(--st-color-text-primary); }
 [role="tab"][aria-selected="true"] { color: var(--st-color-text-primary); font-weight: 600; }
@@ -34,7 +36,7 @@ const TABS_CSS = `
 [role="tab"]:focus-visible { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: calc(-1 * (var(--st-stroke-focus) + var(--st-space-2))); }
 .label { display: inline; }
 .sep { font-size: 0; }
-[role="tabpanel"]:focus-visible { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: calc(-1 * var(--st-stroke-focus)); }
+[role="tabpanel"]:focus-visible { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: var(--st-space-1); }
 @media (forced-colors: active) {
   [role="tab"][aria-selected="true"]::after { border-bottom-color: Highlight; }
   [role="tab"]:focus-visible, [role="tabpanel"]:focus-visible { outline-color: Highlight; }
@@ -45,18 +47,22 @@ const TABS_CSS = `
 
 const TABS_TEMPLATE = document.createElement('template')
 TABS_TEMPLATE.innerHTML =
-  '<div class="tablist content" role="tablist" part="tablist"></div><div class="panels" part="panels"></div>'
+  '<div class="tablist content" role="tablist" part="tablist" tabindex="-1"></div><div class="panels" part="panels"></div>'
 
 const TAB_TEMPLATE = document.createElement('template')
 TAB_TEMPLATE.innerHTML =
   '<button role="tab" type="button"><span class="label"><span class="name"></span><span class="sep">, </span></span></button>'
 
-/** The attributes of a <strata-tab> that its tab shows. */
-const TAB_ATTRIBUTES = ['value', 'label', 'count', 'disabled', 'reason']
+/**
+ * A <strata-tab>'s button, panel and reason, kept with it however the tabs are reordered.
+ * @typedef {{ tab: HTMLElement, panel: HTMLElement|null, slot: string, reason: import('./tooltip.js').StrataTooltip|null }} Drawn
+ */
 
 export class StrataTabs extends KitControl {
   static css = TABS_CSS
   static template = TABS_TEMPLATE
+  /** Focus enters at the selected tab, not the first focusable part: see `focus()`. */
+  static delegatesFocus = false
   static observedAttributes = ['disabled', 'reason', 'title', 'label', 'value', 'panels']
   static properties = ['disabled', 'reason', 'value']
 
@@ -68,8 +74,16 @@ export class StrataTabs extends KitControl {
     },
     axis: 'horizontal',
   })
-  /** @type {Map<HTMLElement, import('./tooltip.js').StrataTooltip>} disabled tabs' reasons */
-  #reasons = new Map()
+  /** @type {WeakMap<Element, Drawn>} */
+  #drawn = new WeakMap()
+  /** @type {Drawn[]} what is drawn now, in order */
+  #order = []
+  /** Ids for tabs, panels and slots, unique in the shadow root. */
+  #made = 0
+  /** The value last brought into view. */
+  #shown = ''
+  /** A frame that will check the selected panel's stop. */
+  #checking = 0
 
   /** The selected tab's value. */
   get value() {
@@ -77,6 +91,15 @@ export class StrataTabs extends KitControl {
   }
   set value(value) {
     this.setAttribute('value', value)
+  }
+
+  /**
+   * Focuses the tab that holds the tab stop: the selected tab, else the first.
+   * @param {FocusOptions} [options]
+   */
+  focus(options) {
+    const tabs = this.#tabs
+    ;(tabs.find(tab => tab.tabIndex === 0) ?? tabs[0])?.focus(options)
   }
 
   /** Whether the tabs have no panels, and select only with Enter or Space. */
@@ -100,6 +123,11 @@ export class StrataTabs extends KitControl {
   subscribe() {
     const list = this.#list
     this.keys(list, this.#roving.keys)
+    // Enter and Space press the focused tab, as a button; they stop here, so the app's shortcuts
+    // never see them.
+    this.listen(list, 'keydown', (/** @type {KeyboardEvent} */ event) => {
+      if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+    })
     this.listen(list, 'click', (/** @type {MouseEvent} */ event) => {
       const tab = /** @type {Element} */ (event.target).closest('[role="tab"]')
       if (tab) this.#select(/** @type {HTMLElement} */ (tab))
@@ -110,77 +138,101 @@ export class StrataTabs extends KitControl {
     })
     this.#overflow(list)
     const View = /** @type {Window & typeof globalThis} */ (this.ownerDocument.defaultView)
-    const children = new View.MutationObserver(() => this.update())
-    children.observe(this, { childList: true })
-    this.cleanup(() => children.disconnect())
+    // Tabs added, removed or reordered draw again; a panel's content changing checks its stop.
+    const watched = new View.MutationObserver(records => {
+      if (records.some(r => r.target === this && r.type === 'childList')) this.update()
+      else this.#check()
+    })
+    watched.observe(this, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['disabled', 'hidden', 'inert', 'tabindex'],
+    })
+    this.cleanup(() => {
+      watched.disconnect()
+      View.cancelAnimationFrame(this.#checking)
+    })
     return []
   }
 
   update() {
     const children = [...this.children].filter(child => child.localName === 'strata-tab')
     const list = this.#list
-    const panels = this.#panels
     const withPanels = !this.#manual
     list.setAttribute('aria-label', this.getAttribute('label') ?? '')
-    while (list.children.length > children.length)
-      this.#drop(/** @type {HTMLElement} */ (list.lastElementChild))
-    while (panels.children.length > (withPanels ? children.length : 0))
-      panels.lastElementChild?.remove()
-    children.forEach((child, i) => this.#render(child, i, withPanels))
+    const focused = this.#order.find(d => d.tab === this.shadowRoot?.activeElement)?.tab ?? null
+    const order = children.map(child => this.#draw(child, withPanels))
+    for (const gone of this.#order) if (!order.includes(gone)) this.#drop(gone)
+    order.forEach((drawn, i) => {
+      if (list.children[i] !== drawn.tab) list.insertBefore(drawn.tab, list.children[i] ?? null)
+    })
+    this.#order = order
+    if (focused?.isConnected && this.shadowRoot?.activeElement !== focused) focused.focus()
     this.#reflect()
     this.#roving.update()
+    if (this.value !== this.#shown) {
+      this.#shown = this.value
+      const selected = this.#tabs.find(tab => tab.dataset.value === this.value)
+      if (selected) this.#reveal(selected)
+    }
     this.#more()
   }
 
   /**
-   * Draws one tab, and its panel, from its <strata-tab>.
-   * @param {Element} child @param {number} i @param {boolean} withPanels
+   * Draws one <strata-tab>'s button, and its panel, keeping what was drawn for it before.
+   * @param {Element} child @param {boolean} withPanels
+   * @returns {Drawn}
    */
-  #render(child, i, withPanels) {
-    const tab = this.#tabAt(i)
-    tab.dataset.value = child.getAttribute('value') ?? String(i)
+  #draw(child, withPanels) {
+    let drawn = this.#drawn.get(child)
+    if (!drawn) {
+      const n = ++this.#made
+      const tab = /** @type {HTMLElement} */ (
+        /** @type {DocumentFragment} */ (TAB_TEMPLATE.content.cloneNode(true)).firstElementChild
+      )
+      tab.id = `tab-${n}`
+      drawn = { tab, panel: null, slot: `tab-${n}`, reason: null }
+      this.#drawn.set(child, drawn)
+    }
+    const { tab } = drawn
+    tab.dataset.value = child.getAttribute('value') ?? ''
     const name = /** @type {HTMLElement} */ (tab.querySelector('.name'))
     name.textContent = child.getAttribute('label') ?? ''
     this.#count(tab, child)
-    const disabled = child.hasAttribute('disabled')
+    const disabled = this.disabled || child.hasAttribute('disabled')
     if (disabled) tab.setAttribute('aria-disabled', 'true')
     else tab.removeAttribute('aria-disabled')
-    this.#reason(tab, disabled ? (child.getAttribute('reason') ?? '') : '')
-    if (!withPanels) {
+    const reason = child.hasAttribute('disabled') ? child.getAttribute('reason') : this.reason
+    this.#reason(drawn, disabled ? (reason ?? '') : '')
+    if (withPanels) this.#panel(drawn, child)
+    else {
+      drawn.panel?.remove()
+      drawn.panel = null
       tab.removeAttribute('aria-controls')
       child.removeAttribute('slot')
-      return
     }
-    const panel = this.#panelAt(i)
-    tab.setAttribute('aria-controls', panel.id)
-    if (child.getAttribute('slot') !== `tab-${i}`) child.setAttribute('slot', `tab-${i}`)
+    return drawn
   }
 
-  /** The i-th tab, made when there is none. @param {number} i @returns {HTMLElement} */
-  #tabAt(i) {
-    const found = /** @type {HTMLElement|undefined} */ (this.#list.children[i])
-    if (found) return found
-    const tab = /** @type {HTMLElement} */ (
-      /** @type {DocumentFragment} */ (TAB_TEMPLATE.content.cloneNode(true)).firstElementChild
-    )
-    tab.id = `tab-${i}`
-    this.#list.append(tab)
-    return tab
-  }
-
-  /** The i-th panel, made when there is none. @param {number} i @returns {HTMLElement} */
-  #panelAt(i) {
-    const found = /** @type {HTMLElement|undefined} */ (this.#panels.children[i])
-    if (found) return found
-    const panel = this.ownerDocument.createElement('div')
-    panel.setAttribute('role', 'tabpanel')
-    panel.id = `panel-${i}`
-    panel.setAttribute('aria-labelledby', `tab-${i}`)
-    const slot = this.ownerDocument.createElement('slot')
-    slot.name = `tab-${i}`
-    panel.append(slot)
-    this.#panels.append(panel)
-    return panel
+  /**
+   * Gives a tab its panel, a slot its <strata-tab>'s content goes in.
+   * @param {Drawn} drawn @param {Element} child
+   */
+  #panel(drawn, child) {
+    if (!drawn.panel) {
+      const panel = this.ownerDocument.createElement('div')
+      panel.setAttribute('role', 'tabpanel')
+      panel.id = `panel-${drawn.slot}`
+      panel.setAttribute('aria-labelledby', drawn.tab.id)
+      const slot = this.ownerDocument.createElement('slot')
+      slot.name = drawn.slot
+      panel.append(slot)
+      this.#panels.append(panel)
+      drawn.panel = panel
+    }
+    drawn.tab.setAttribute('aria-controls', drawn.panel.id)
+    if (child.getAttribute('slot') !== drawn.slot) child.setAttribute('slot', drawn.slot)
   }
 
   /**
@@ -195,45 +247,40 @@ export class StrataTabs extends KitControl {
       badge.setAttribute('count', child.getAttribute('count') ?? '0')
     }
     const sep = /** @type {HTMLElement} */ (tab.querySelector('.sep'))
-    sep.hidden = !(Number(child.getAttribute('count')) > 0)
+    sep.hidden = !(Math.trunc(Number(child.getAttribute('count'))) > 0)
   }
 
   /**
    * Gives a disabled tab its reason as a tooltip and description, or takes it away.
-   * @param {HTMLElement} tab @param {string} reason
+   * @param {Drawn} drawn @param {string} reason
    */
-  #reason(tab, reason) {
-    let tip = this.#reasons.get(tab)
+  #reason(drawn, reason) {
     if (!reason) {
-      tip?.remove()
-      this.#reasons.delete(tab)
+      drawn.reason?.remove()
+      drawn.reason = null
       return
     }
-    if (!tip) {
-      tip = /** @type {import('./tooltip.js').StrataTooltip} */ (
-        this.ownerDocument.createElement('strata-tooltip')
-      )
-      this.#reasons.set(tab, tip)
-    }
-    tip.anchor = tab
+    const tip = (drawn.reason ??= /** @type {import('./tooltip.js').StrataTooltip} */ (
+      this.ownerDocument.createElement('strata-tooltip')
+    ))
+    tip.anchor = drawn.tab
     tip.textContent = reason
     if (tip.isConnected) tip.update()
     else this.shadowRoot?.append(tip)
   }
 
-  /** Takes away a tab that no longer has a <strata-tab>. @param {HTMLElement} tab */
-  #drop(tab) {
-    this.#reason(tab, '')
-    tab.remove()
+  /** Takes away what was drawn for a <strata-tab> that has gone. @param {Drawn} drawn */
+  #drop(drawn) {
+    this.#reason(drawn, '')
+    drawn.tab.remove()
+    drawn.panel?.remove()
   }
 
   /** Marks the selected tab, and shows only its panel, with a stop when nothing in it takes one. */
   #reflect() {
-    const root = /** @type {ShadowRoot} */ (this.shadowRoot)
-    for (const tab of this.#tabs) {
+    for (const { tab, panel } of this.#order) {
       const selected = tab.dataset.value === this.value
       tab.setAttribute('aria-selected', String(selected))
-      const panel = root.getElementById(tab.getAttribute('aria-controls') ?? '')
       if (!panel) continue
       panel.hidden = !selected
       if (selected && !tabbables(panel).length) panel.tabIndex = 0
@@ -241,8 +288,15 @@ export class StrataTabs extends KitControl {
     }
   }
 
+  /** Checks the selected panel's stop on the next frame, once whatever changed has settled. */
+  #check() {
+    const View = /** @type {Window} */ (this.ownerDocument.defaultView)
+    View.cancelAnimationFrame(this.#checking)
+    this.#checking = View.requestAnimationFrame(() => this.#reflect())
+  }
+
   /**
-   * Selects a tab, unless it is disabled, and reports a change.
+   * Selects a tab, unless it is disabled, as every tab is when the tabs are, and reports a change.
    * @param {HTMLElement} tab
    */
   #select(tab) {
@@ -253,6 +307,15 @@ export class StrataTabs extends KitControl {
     this.changed(value)
   }
 
+  /** Scrolls the strip, and only the strip, to show a tab. @param {HTMLElement} tab */
+  #reveal(tab) {
+    const list = this.#list
+    const strip = list.getBoundingClientRect()
+    const box = tab.getBoundingClientRect()
+    if (box.left < strip.left) list.scrollLeft -= strip.left - box.left
+    else if (box.right > strip.right) list.scrollLeft += box.right - strip.right
+  }
+
   /** Marks the strip while more of it lies beyond its end. */
   #more() {
     const list = this.#list
@@ -261,7 +324,8 @@ export class StrataTabs extends KitControl {
 
   /**
    * Keeps the end fade in step as the strip scrolls or resizes, and turns a vertical wheel into a
-   * sideways scroll while it overflows.
+   * sideways scroll while it overflows and can move that way. Ctrl or Cmd with the wheel is the
+   * browser's zoom, which it leaves alone.
    * @param {HTMLElement} list
    */
   #overflow(list) {
@@ -270,11 +334,11 @@ export class StrataTabs extends KitControl {
       list,
       'wheel',
       (/** @type {WheelEvent} */ event) => {
-        if (
-          list.scrollWidth <= list.clientWidth ||
-          Math.abs(event.deltaY) <= Math.abs(event.deltaX)
-        )
-          return
+        if (event.ctrlKey || event.metaKey) return
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+        const room = list.scrollWidth - list.clientWidth
+        const end = event.deltaY > 0 ? list.scrollLeft >= room - 1 : list.scrollLeft <= 0
+        if (room <= 0 || end) return
         list.scrollLeft += event.deltaY
         event.preventDefault()
       },
@@ -287,29 +351,4 @@ export class StrataTabs extends KitControl {
   }
 }
 
-/**
- * One tab of a <strata-tabs>: its `value`, `label`, optional `count`, `disabled` and `reason`, and
- * its content as the tab's panel.
- */
-export class StrataTab extends StrataElement {
-  static standalone = true
-  static css = ':host { display: block; }'
-  static template = (() => {
-    const template = document.createElement('template')
-    template.innerHTML = '<slot></slot>'
-    return template
-  })()
-  static observedAttributes = TAB_ATTRIBUTES
-
-  /**
-   * Tells its <strata-tabs> to draw the tab again.
-   * @param {string} [name] @param {string|null} [old] @param {string|null} [value]
-   */
-  attributeChangedCallback(name, old, value) {
-    if (this.isConnected)
-      this.dispatchEvent(new CustomEvent('strata:tab-changed', { bubbles: true }))
-  }
-}
-
 define('strata-tabs', StrataTabs)
-define('strata-tab', StrataTab)

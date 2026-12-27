@@ -10,6 +10,8 @@ const SCENE_CSS = `
 .strip { width: 520px; }
 .narrow { width: 280px; }
 .hidden-owner { display: none; }
+.contents { display: contents; }
+.invisible { visibility: hidden; }
 p { margin: 0; }
 `
 
@@ -62,9 +64,11 @@ const LONG = Array.from(
 
 /**
  * A button behind a dialog that a page opens from "Edit name", with fields, or only long text.
- * @param {{ size?: 'sm'|'md'|'lg', long?: boolean, unsaved?: boolean }} [options]
+ * `wrapped` puts the fields in a `display: contents` form, after an inert button and a link with no
+ * href, and puts a hidden and a disabled button after the primary action.
+ * @param {{ size?: 'sm'|'md'|'lg', long?: boolean, unsaved?: boolean, wrapped?: boolean }} [options]
  */
-export function dialog({ size = 'md', long = false, unsaved = false } = {}) {
+export function dialog({ size = 'md', long = false, unsaved = false, wrapped = false } = {}) {
   const opener = make('strata-button', { id: 'open' }, 'Edit name')
   const cancel = make('strata-button', { slot: 'footer' }, 'Cancel')
   const save = make('strata-button', { slot: 'primary', variant: 'primary' }, 'Save')
@@ -80,12 +84,26 @@ export function dialog({ size = 'md', long = false, unsaved = false } = {}) {
         ),
         make('strata-checkbox', {}, 'Keep history'),
       ]
+  const content = wrapped
+    ? [
+        make('div', { inert: '' }, make('button', { type: 'button' }, 'Inert')),
+        make('a', {}, 'Docs'),
+        make('form', { class: 'contents' }, ...body),
+      ]
+    : body
+  const after = wrapped
+    ? [
+        make('button', { slot: 'primary', type: 'button', class: 'invisible' }, 'Hidden'),
+        make('button', { slot: 'primary', type: 'button', disabled: '' }, 'Off'),
+      ]
+    : []
   const box = make(
     'strata-dialog',
     { id: 'rename', label: 'Rename system', size, ...(unsaved ? { unsaved: '' } : {}) },
-    ...body,
+    ...content,
     cancel,
-    save
+    save,
+    ...after
   )
   wire(opener, box, cancel, save)
   mount(make('button', { id: 'behind', type: 'button' }, 'Behind'), opener, box)
@@ -108,6 +126,68 @@ export function nested() {
     make('strata-popover', { for: 'actions', label: 'Actions' }, opener),
     make('button', { id: 'hint', type: 'button' }, 'Hint'),
     make('strata-tooltip', { for: 'hint' }, 'What the hint says'),
+    box
+  )
+}
+
+/** A dialog that opens a second, sibling dialog over itself. */
+export function stacked() {
+  const opener = make('strata-button', { id: 'open' }, 'Edit name')
+  const remove = make('strata-button', { id: 'delete' }, 'Delete system')
+  const first = make(
+    'strata-dialog',
+    { id: 'rename', label: 'Rename system', unsaved: '' },
+    make('strata-input', { label: 'Name', value: 'Orders' }),
+    remove
+  )
+  const close = make('strata-button', { slot: 'footer' }, 'Close')
+  const second = make(
+    'strata-dialog',
+    { id: 'confirm', label: 'Delete system?', size: 'sm' },
+    make('p', {}, 'This cannot be undone.'),
+    close
+  )
+  wire(opener, first)
+  wire(remove, second, close)
+  mount(opener, first, second)
+}
+
+/** A dialog owned inside a page's popover, opened from a button beside it there. */
+export function owned() {
+  const opener = make('strata-button', { id: 'open' }, 'Edit name')
+  const close = make('strata-button', { slot: 'footer' }, 'Close')
+  const box = make(
+    'strata-dialog',
+    { label: 'Rename system', size: 'sm' },
+    make('p', {}, 'Owned'),
+    close
+  )
+  wire(opener, box, close)
+  mount(
+    make('strata-button', { id: 'actions' }, 'Actions'),
+    make('strata-popover', { for: 'actions', label: 'Actions' }, opener, box)
+  )
+}
+
+/** A dialog opened from a button in a popover nested in another popover. */
+export function deep() {
+  const opener = make('strata-button', { id: 'open' }, 'Edit name')
+  const close = make('strata-button', { slot: 'footer' }, 'Close')
+  const box = make(
+    'strata-dialog',
+    { label: 'Rename system', size: 'sm' },
+    make('p', {}, 'Deep'),
+    close
+  )
+  wire(opener, box, close)
+  mount(
+    make('strata-button', { id: 'actions' }, 'Actions'),
+    make(
+      'strata-popover',
+      { for: 'actions', label: 'Actions' },
+      make('strata-button', { id: 'export' }, 'Export'),
+      make('strata-popover', { for: 'export', label: 'Export' }, opener)
+    ),
     box
   )
 }
