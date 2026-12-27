@@ -8,6 +8,8 @@
 
 - [Design system §7 Components](../../docs/guidelines/design-system/07-components.md): General components (`strata-dialog`, `strata-tabs`, `strata-badge`)
 - [Design system §4 Layout and app shell](../../docs/guidelines/design-system/04-layout-and-app-shell.md): the top bar and the dock
+- [ADR 0030 A modal dialog on the overlay layer, underline tabs, and a neutral count badge](../../docs/adr/0030-dialog-tabs-and-count-badge.md): proposed; the human decides it before the task builds
+- [ADR 0029 Overlays in the top layer](../../docs/adr/0029-overlays-in-the-top-layer.md), and 0504a's `kit/layer.js`
 - [ADR 0028 Control visuals and tokens for the kit](../../docs/adr/0028-control-visuals-and-tokens-for-the-kit.md), and 0503's `packages/ui/src/elements/kit/`
 
 ## Goal
@@ -16,7 +18,7 @@ What 0505's app shell needs from the kit besides 0515. `strata-dialog` is 480, 6
 
 ## Before it starts
 
-- **ADR**, which the human decides before the snapshots. It settles:
+- **[ADR 0030](../../docs/adr/0030-dialog-tabs-and-count-badge.md)**, which the human decides before the snapshots. It settles:
   - the dialog's padding, title type, scrolling body, maximum height, narrow viewports and motion;
   - its closing: the recommendation is no close button in R0, so the task needn't wait for 0515's icon button, with Escape and a footer Cancel;
   - what Escape does with unsaved changes;
