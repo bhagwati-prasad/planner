@@ -26,6 +26,15 @@ import { place } from './place.js'
 
 /** @type {WeakMap<Document, Overlay[]>} */
 const stacks = new WeakMap()
+/**
+ * The document each open overlay opened in, which it stays in even if its element moves to another
+ * document, so closing it there still leaves the first.
+ * @type {WeakMap<Overlay, Document>}
+ */
+const opened = new WeakMap()
+
+/** @param {Overlay} overlay */
+const docOf = overlay => opened.get(overlay) ?? overlay.surface.ownerDocument
 /** @type {WeakMap<Document, AbortController>} */
 const listening = new WeakMap()
 
@@ -65,7 +74,7 @@ export function deepActive(doc) {
  * @returns {boolean}
  * @example if (isOpen(this.#overlay)) close(this.#overlay)
  */
-export const isOpen = overlay => stackOf(overlay.surface.ownerDocument).includes(overlay)
+export const isOpen = overlay => stackOf(docOf(overlay)).includes(overlay)
 
 /**
  * Shows an overlay in the top layer, above every overlay already open, and makes Escape and
@@ -90,6 +99,7 @@ export function open(overlay) {
     if (!surface.open) surface.showModal()
   } else if (!surface.matches(':popover-open')) surface.showPopover()
   stacks.set(doc, [...stack, overlay])
+  opened.set(overlay, doc)
   listen(doc)
   return dismissed
 }
@@ -101,7 +111,7 @@ export function open(overlay) {
  * @example close(this.#overlay) // from the overlay's own hide()
  */
 export function close(overlay) {
-  const doc = overlay.surface.ownerDocument
+  const doc = docOf(overlay)
   const stack = stackOf(doc)
   const at = stack.indexOf(overlay)
   if (at < 0) return
@@ -113,6 +123,7 @@ export function close(overlay) {
   } else if (surface.matches(':popover-open')) surface.hidePopover()
   const left = stackOf(doc).filter(o => o !== overlay)
   stacks.set(doc, left)
+  opened.delete(overlay)
   if (!left.length) {
     listening.get(doc)?.abort()
     listening.delete(doc)

@@ -234,3 +234,18 @@ Chosen option: 1, as the tables give it, with the open questions answered as rec
 - Good, because it is literally "in 0504a's popover", it gives a searchable multiple for free, and the native select needs no overlay code.
 - Bad, because focus leaves the control, the trigger is no longer a combobox with a value, Escape takes two presses, and an editable combobox cannot live in it at all.
 - Bad, because the native picker's keys, look and screenshots differ by OS and engine, and it takes no tokens.
+
+## Amendments
+
+- 2026-12-28, task 0515b's review, for the human to confirm. Each closes a gap the tables leave:
+  - **Forced colours.** The keyboard ring on a chosen option, whose row is Highlight, is HighlightText, so focus stays visible (§10). A chosen option that is disabled is GrayText with Canvas text, as a disabled checked box is.
+  - **Active and chosen.** An active option that is also chosen takes the active fill, `--st-color-bg-subtle`; its check or box marks it chosen.
+  - **Groups.** The first ungrouped option after a group is set apart by a hairline under the group.
+  - **Width.** A list is as wide as its field, but never wider than the room the layer gives it.
+  - **Keys.**
+    - A list closes, unchanged, when focus leaves its field, as when another select opens from a shortcut.
+    - Alt+Up on a closed select is taken and does nothing, since the app reads it as "up one level".
+    - Alt+Down on an open list does nothing.
+    - Held Enter and Space act once.
+  - **Documents.** An overlay belongs to the document it opened in until it closes, even if its element moves to another.
+

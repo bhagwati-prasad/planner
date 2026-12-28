@@ -33,6 +33,7 @@ import { KitControl } from './control.js'
 import { Listbox, LISTBOX_CSS, normalOptions } from './listbox.js'
 import { typeahead, typeaheadIndex } from './match.js'
 import { tooltipFor } from './tooltip.js'
+import { within } from './layer.js'
 import './icon.js'
 
 /** How far Page Up and Page Down move. */
@@ -158,6 +159,11 @@ export class StrataSelect extends KitControl {
       },
     })
     this.#list.wire()
+    // Focus leaving the field closes its list unchanged, as when another select opens from a
+    // shortcut; focus a press puts on the list itself comes straight back.
+    this.listen(trigger, 'focusout', (/** @type {FocusEvent} */ event) => {
+      if (!this.#list?.holds(/** @type {Node|null} */ (event.relatedTarget))) this.hide()
+    })
     // Options given as children show at once when they change, until a property replaces them.
     const watch = new MutationObserver(() => {
       if (!this.#options) this.update()
@@ -199,7 +205,12 @@ export class StrataSelect extends KitControl {
       () => list.active
     )
     this.keys(trigger, {
-      Enter: () => (this.open ? this.#choose(list.active) : opening()),
+      // A held key acts once: its repeats are taken but change nothing.
+      Enter: event => {
+        if (event.repeat) return
+        if (this.open) this.#choose(list.active)
+        else opening()
+      },
       ' ': event => this.#space(event),
       ArrowDown: go(
         () => this.#chosenIndex(),
@@ -209,9 +220,13 @@ export class StrataSelect extends KitControl {
         () => this.#chosenIndex(),
         () => list.active - 1
       ),
-      'Alt+ArrowDown': opening,
+      // Alt+Down opens a closed list and does nothing to an open one; Alt+Up closes an open one
+      // and is taken on a closed one, where the app would read it as "up one level".
+      'Alt+ArrowDown': () => {
+        if (!this.open) opening()
+      },
       'Alt+ArrowUp': () => {
-        if (!this.open) return false
+        if (!this.open) return
         if (this.multiple) this.hide()
         else this.#choose(list.active)
       },
@@ -238,9 +253,11 @@ export class StrataSelect extends KitControl {
   }
 
   update() {
+    // Properties set while the element upgrades arrive before it has drawn its list.
+    const list = this.#list
+    if (!list) return
     const trigger = this.content
     const options = this.options
-    const list = /** @type {Listbox} */ (this.#list)
     const label = this.getAttribute('label') ?? ''
     if (label) trigger.setAttribute('aria-label', label)
     else trigger.removeAttribute('aria-label')
@@ -318,7 +335,7 @@ export class StrataSelect extends KitControl {
    * @param {KeyboardEvent} event
    */
   #space(event) {
-    if (this.disabled) return
+    if (this.disabled || event.repeat) return
     if (this.open && this.#typeAhead(' ')) return
     if (this.open) this.#choose(/** @type {Listbox} */ (this.#list).active)
     else this.#openAt(this.#chosenIndex())
@@ -332,6 +349,8 @@ export class StrataSelect extends KitControl {
   #typeAhead(key) {
     if (this.disabled) return true
     const view = /** @type {Window} */ (this.ownerDocument.defaultView)
+    // A closed list starts a fresh query, whatever was typed before it last closed.
+    if (!this.open) this.#query = null
     const next = typeahead(this.#query, key, view.performance.now())
     if (!next) return false
     const list = /** @type {Listbox} */ (this.#list)

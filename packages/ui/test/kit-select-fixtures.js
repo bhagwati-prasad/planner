@@ -311,3 +311,17 @@ export function longSelect() {
   }))
   show(make('div', { class: 'low' }, long))
 }
+
+/**
+ * One select, `#custom`, with the options and attributes a test gives, and the scene's recorders.
+ * @param {any[]} options @param {Record<string, string>} [attrs]
+ */
+export function customSelect(options, attrs = {}) {
+  const custom = select({ id: 'custom', label: 'Custom', ...attrs })
+  custom.options = options
+  show(make('div', { class: 'selects', id: 'selects' }, custom))
+  const w = /** @type {any} */ (window)
+  w.keysSeen = []
+  if (!w.customKeys) document.addEventListener('keydown', event => w.keysSeen.push(event.key))
+  w.customKeys = true
+}

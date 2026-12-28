@@ -115,6 +115,8 @@ export class StrataTooltip extends KitOverlay {
   #overAnchor = false
   #overTip = false
   #focused = false
+  /** The anchor has focus, from the keyboard or a press: an Escape's dismissal lasts while it does. */
+  #hasFocus = false
   /** Escape hid it: it stays hidden until hover and focus have both ended. */
   #dismissed = false
   /** A press on the anchor hid it: it stays hidden until the pointer leaves. */
@@ -209,6 +211,7 @@ export class StrataTooltip extends KitOverlay {
     this.#wired = anchor
     this.#reason = ''
     this.#overAnchor = this.#focused = this.#pressed = this.#touched = this.#dismissed = false
+    this.#hasFocus = false
     // A kit control left renders its own reason again; one joined gives this tooltip its reason.
     if (givenToControl(this, before) && before.isConnected) /** @type {any} */ (before).update()
     if (!anchor) return
@@ -315,6 +318,7 @@ export class StrataTooltip extends KitOverlay {
    * @param {FocusEvent} event
    */
   #focus(event) {
+    this.#hasFocus = true
     const focused = /** @type {Element} */ (event.composedPath()[0])
     if (!focused.matches(':focus-visible')) return
     this.#focused = true
@@ -323,6 +327,7 @@ export class StrataTooltip extends KitOverlay {
 
   #blur() {
     this.#focused = false
+    this.#hasFocus = false
     this.#touched = false
     if (this.#overAnchor || this.#overTip) return this.#settle()
     this.#dismissed = false
@@ -335,7 +340,7 @@ export class StrataTooltip extends KitOverlay {
       if (this.shown) clearTimeout(this.#timer)
       return
     }
-    this.#dismissed = false
+    if (!this.#hasFocus) this.#dismissed = false
     if (this.shown) this.#wait(HIDE_DELAY, () => this.#hide())
     else clearTimeout(this.#timer)
   }

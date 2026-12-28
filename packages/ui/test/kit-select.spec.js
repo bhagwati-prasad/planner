@@ -829,6 +829,458 @@ test.describe('strata-select', () => {
     expect(placed.rows).toBeLessThan(11)
   })
 
+  test('type-ahead starts afresh each time the list opens, however it last closed', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await open(page)
+    await freeze(page)
+    await scene(page, 'selects')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    await step.focus()
+    await page.keyboard.press('h')
+    await expectActive(page, step, 'Hop')
+    await page.keyboard.press('Enter')
+    await page.clock.runFor(300)
+    await page.keyboard.press('m')
+    await expectActive(page, step, 'Method call')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('t')
+    await page.getByRole('option', { name: 'Event', exact: true }).click()
+    await page.clock.runFor(200)
+    await page.keyboard.press('h')
+    await expectActive(page, step, 'Hop')
+  })
+
+  test('a press anywhere in the list keeps focus on the field, and focus the list takes goes back to it', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const kind = page.getByRole('combobox', { name: 'Distribution kind', exact: true })
+    await kind.click()
+    const shaped = page.locator('#kind [role="group"]').nth(1)
+    const band = await shaped.boundingBox()
+    expect(band).not.toBeNull()
+    const { x, y, width } = /** @type {{ x: number, y: number, width: number }} */ (band)
+    // Between the two groups: the hairline's padding, outside every option and heading. Focus
+    // never even leaves the field.
+    await page.locator('#kind').evaluate(el => {
+      const w = /** @type {any} */ (window)
+      w.focusLeft = 0
+      // Focus moving between two parts of one shadow tree is seen only inside it.
+      el.shadowRoot?.addEventListener('focusout', () => w.focusLeft++)
+    })
+    await page.mouse.click(x + width / 2, y + 2)
+    await expect(kind).toBeFocused()
+    expect(await page.evaluate(() => /** @type {any} */ (window).focusLeft)).toBe(0)
+    await expect(kind).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('ArrowDown')
+    await expectActive(page, kind, 'Empirical, Import samples first')
+    // A press on the list's scrollbar can focus the list in some engines: focus goes straight back.
+    await page
+      .locator('#kind [role="listbox"]')
+      .evaluate(el => /** @type {HTMLElement} */ (el).focus())
+    await expect(kind).toBeFocused()
+    await expect(kind).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('held keys act once, Alt+Down on an open list moves nothing, and Alt+Up on a closed one goes no further', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const tags = page.getByRole('combobox', { name: 'Tags', exact: true })
+    await tags.focus()
+    for (const key of ['Enter', 'Enter', 'Enter']) await page.keyboard.down(key)
+    await page.keyboard.up('Enter')
+    await expect(tags).toHaveAttribute('aria-expanded', 'true')
+    for (const key of [' ', ' ', ' ']) await page.keyboard.down(key)
+    await page.keyboard.up(' ')
+    expect((await reported(page)).log).toEqual([{ id: 'tags', value: ['db'], open: true }])
+    await page.keyboard.press('Escape')
+
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    await step.click()
+    await page.getByRole('option', { name: 'Time', exact: true }).hover()
+    await page.keyboard.press('Alt+ArrowDown')
+    await page.keyboard.press('Tab')
+    expect(await valueOf(page, 'step')).toBe('event')
+
+    await step.focus()
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      w.keysSeen = []
+    })
+    await page.keyboard.press('Alt+ArrowUp')
+    // The page sees the Alt key's own keydown, as for any modifier, but never the arrow.
+    expect(
+      (await reported(page)).keys.filter((/** @type {string} */ key) => key !== 'Alt')
+    ).toEqual([])
+  })
+
+  test('a list closes when focus leaves its field, as when another select opens from a shortcut', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    const kind = page.getByRole('combobox', { name: 'Distribution kind', exact: true })
+    await step.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.locator('#kind').evaluate(el => /** @type {any} */ (el).show())
+    await expect(kind).toBeFocused()
+    await expect(kind).toHaveAttribute('aria-expanded', 'true')
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    await page.locator('#after').evaluate(el => /** @type {HTMLElement} */ (el).focus())
+    await expect(kind).toHaveAttribute('aria-expanded', 'false')
+    expect(await valueOf(page, 'step')).toBe('event')
+    expect(await valueOf(page, 'kind')).toBe('lognormal')
+  })
+
+  test('a tooltip a list opened over stays hidden while its field has focus, so one Escape closes the list', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await open(page)
+    await freeze(page)
+    await scene(page, 'selects')
+    await page.evaluate(async fixtures => {
+      const { make } = await import(fixtures)
+      const sheet = /** @type {HTMLElement} */ (document.getElementById('selects'))
+      sheet.append(make('strata-tooltip', { for: 'step' }, 'How far a step goes'))
+    }, '/packages/ui/test/kit-fixtures.js')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    // Given to a kit control, it describes a part in another tree by text, so it is found by its
+    // element rather than its role.
+    const tip = page.locator('strata-tooltip[for="step"]')
+    await step.hover()
+    await page.clock.runFor(600)
+    await expect(tip).toBeVisible()
+    await step.click()
+    await expect(step).toHaveAttribute('aria-expanded', 'true')
+    await expect(tip).toBeHidden()
+    await page.mouse.move(BLANK.x, BLANK.y)
+    await page.clock.runFor(200)
+    await step.hover()
+    await page.clock.runFor(600)
+    await expect(tip).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('properties and children given before a select is defined reach it', async ({ page }) => {
+    await open(page)
+    const result = await page.evaluate(async () => {
+      const { make } = await import('/packages/ui/test/kit-fixtures.js')
+      const kit = await import('/packages/ui/src/elements/kit/index.js')
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      const single = /** @type {any} */ (make('test-late-select', { label: 'Late' }))
+      single.options = [
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Beta' },
+      ]
+      single.value = 'b'
+      single.disabled = true
+      const several = /** @type {any} */ (
+        make('test-late-select', { label: 'Several', multiple: '' })
+      )
+      several.options = [
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Beta' },
+      ]
+      several.value = ['b', 'a']
+      const marked = make(
+        'test-late-select',
+        { label: 'Marked', value: 'y' },
+        make('option', { value: 'x' }, 'Ex'),
+        make('option', { value: 'y' }, 'Why')
+      )
+      host.replaceChildren(single, several, marked)
+      customElements.define('test-late-select', class extends kit.StrataSelect {})
+      const trigger = (/** @type {Element} */ el) =>
+        /** @type {Element} */ (el.shadowRoot?.querySelector('[role="combobox"]'))
+      return {
+        single: [trigger(single).textContent, trigger(single).getAttribute('aria-disabled')],
+        several: trigger(several).textContent,
+        marked: trigger(marked).textContent,
+        shadowed: ['options', 'value', 'disabled'].filter(name => Object.hasOwn(single, name)),
+      }
+    })
+    expect(result).toEqual({
+      single: ['Beta', 'true'],
+      several: 'Alpha, Beta',
+      marked: 'Why',
+      shadowed: [],
+    })
+  })
+
+  test('options edited in place and set again are drawn again, and so is a list switched between single and multiple', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const kind = page.getByRole('combobox', { name: 'Distribution kind', exact: true })
+    await kind.click()
+    await page.keyboard.press('Escape')
+    await page.locator('#kind').evaluate(el => {
+      const select = /** @type {any} */ (el)
+      const options = select.options
+      options[0].label = 'Fixed'
+      select.options = options
+    })
+    await kind.click()
+    await expect(page.getByRole('option', { name: 'Fixed, one value', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    await step.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expectActive(page, step, 'Hop')
+    await page.locator('#step').evaluate(el => el.setAttribute('multiple', ''))
+    await expect(page.getByRole('option', { name: 'Hop', exact: true })).toHaveClass(/\bactive\b/)
+    await page.locator('#step').evaluate(el => el.removeAttribute('multiple'))
+    await expectActive(page, step, 'Hop')
+    await expect(page.getByRole('option', { name: 'Hop', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+  })
+
+  test("a select moved to another document while open leaves the page's overlay layer", async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    await step.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(step).toHaveAttribute('aria-expanded', 'true')
+    const expanded = await page.locator('#step').evaluate(el => {
+      // Another document with a window, as a panel popped out into a frame has.
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      const other = /** @type {Document} */ (frame.contentDocument)
+      other.body.append(el)
+      const trigger = /** @type {Element} */ (el.shadowRoot?.querySelector('[role="combobox"]'))
+      return trigger.getAttribute('aria-expanded')
+    })
+    expect(expanded).toBe('false')
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      w.keysSeen = []
+    })
+    await page.locator('#after').focus()
+    await page.keyboard.press('Escape')
+    expect((await reported(page)).keys).toEqual(['Escape'])
+  })
+
+  test("a shown tooltip moved to another document leaves the page's overlay layer", async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await open(page)
+    await freeze(page)
+    await scene(page, 'iconButtonCases')
+    await page.locator('#search').hover()
+    await page.clock.runFor(500)
+    await expect(page.locator('#search strata-tooltip')).toBeVisible()
+    // No focus is involved: the tooltip shows on hover, and moves with its button.
+    await page.locator('#search').evaluate(el => {
+      // Another document with a window, as a panel popped out into a frame has.
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      const other = /** @type {Document} */ (frame.contentDocument)
+      other.body.append(el)
+    })
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      w.keysSeen = []
+      document.addEventListener('keydown', event => w.keysSeen.push(event.key))
+    })
+    await page.keyboard.press('Escape')
+    expect(await page.evaluate(() => /** @type {any} */ (window).keysSeen)).toEqual(['Escape'])
+  })
+
+  test('Page Up and Page Down move ten options and stop at the ends', async ({ page }) => {
+    await open(page)
+    await scene(page, 'longSelect')
+    const long = page.getByRole('combobox', { name: 'Component', exact: true })
+    await long.focus()
+    await page.keyboard.press('Enter')
+    await expectActive(page, long, 'Component 1')
+    for (const [key, name] of [
+      ['PageDown', 'Component 11'],
+      ['PageDown', 'Component 21'],
+      ['PageUp', 'Component 11'],
+      ['End', 'Component 30'],
+      ['PageDown', 'Component 30'],
+      ['PageUp', 'Component 20'],
+      ['Home', 'Component 1'],
+      ['PageUp', 'Component 1'],
+    ]) {
+      await page.keyboard.press(key)
+      await expectActive(page, long, name)
+    }
+  })
+
+  test('a list is as wide as its field, but never wider than the room it has', async ({ page }) => {
+    await open(page)
+    await scene(page, 'longSelect')
+    await page.evaluate(() => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync('#long { width: 3000px; }')
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+    })
+    await page.getByRole('combobox', { name: 'Component', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    const popup = page.locator('#long [part="popup"]')
+    await expect(popup).toBeVisible()
+    const box = /** @type {{ x: number, width: number }} */ (await popup.boundingBox())
+    const viewport = await page.evaluate(() => document.documentElement.clientWidth)
+    expect(box.x).toBeGreaterThanOrEqual(8)
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport - 8)
+  })
+
+  test('the status says "No options" only while an empty list is open', async ({ page }) => {
+    await open(page)
+    await page.evaluate(async scenes => (await import(scenes)).customSelect([]), SCENES)
+    const custom = page.getByRole('combobox', { name: 'Custom', exact: true })
+    const status = page.locator('#custom [role="status"]')
+    await expect(status).toHaveText('')
+    await custom.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#custom [part="status"]')).toHaveText('No options')
+    await expect(status).toHaveText('No options')
+    await page.keyboard.press('Escape')
+    await expect(status).toHaveText('')
+  })
+
+  test('an active option that is also chosen is still highlighted, and an ungrouped option after a group is set apart', async ({
+    page,
+  }) => {
+    await open(page)
+    await page.evaluate(
+      async scenes =>
+        (await import(scenes)).customSelect(
+          [
+            { value: 'a', label: 'Alpha', group: 'Letters' },
+            { value: 'b', label: 'Beta', group: 'Letters' },
+            { value: 'n', label: 'None' },
+          ],
+          { value: 'b' }
+        ),
+      SCENES
+    )
+    const custom = page.getByRole('combobox', { name: 'Custom', exact: true })
+    await custom.focus()
+    await page.keyboard.press('Enter')
+    const looks = await page.evaluate(() => {
+      const root = /** @type {ShadowRoot} */ (document.getElementById('custom')?.shadowRoot)
+      const rows = [...root.querySelectorAll('[role="option"]')]
+      for (const row of rows) for (const animation of row.getAnimations()) animation.finish()
+      const probe = document.createElement('div')
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync('.subtle-probe { background: var(--st-color-bg-subtle); }')
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+      probe.className = 'subtle-probe'
+      document.body.append(probe)
+      return {
+        subtle: getComputedStyle(probe).backgroundColor,
+        chosenActive: getComputedStyle(rows[1]).backgroundColor,
+        apart: getComputedStyle(/** @type {Element} */ (root.querySelector('[role="group"]')))
+          .borderBottomWidth,
+      }
+    })
+    expect(looks.chosenActive).toBe(looks.subtle)
+    expect(looks.apart).toBe('1px')
+  })
+
+  test('in forced-colors mode, the keyboard ring shows on a chosen option, and disabled options are GrayText', async ({
+    page,
+  }) => {
+    await open(page, THEMES[0], { forcedColors: 'active' })
+    await scene(page, 'selects')
+    await page.locator('#tags').evaluate(el => {
+      const tags = /** @type {any} */ (el)
+      tags.value = ['api', 'cache']
+    })
+    /**
+     * Reads system colours, and the computed looks of parts of a select's rows, each named by its
+     * row's index and a selector inside it, or none for the row itself.
+     * @param {string} id @param {Record<string, [number, string|null]>} picks
+     */
+    const looks = (id, picks) =>
+      page.evaluate(
+        ({ id, picks }) => {
+          const sheet = new CSSStyleSheet()
+          sheet.replaceSync(
+            '.system-probe { forced-color-adjust: none; background: Highlight; color: HighlightText; border: 1px solid GrayText; outline: 1px solid Canvas; }'
+          )
+          document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+          const probe = document.createElement('div')
+          probe.className = 'system-probe'
+          document.body.append(probe)
+          const p = getComputedStyle(probe)
+          const system = {
+            Highlight: p.backgroundColor,
+            HighlightText: p.color,
+            GrayText: p.borderTopColor,
+            Canvas: p.outlineColor,
+          }
+          const root = /** @type {ShadowRoot} */ (document.getElementById(id)?.shadowRoot)
+          const rows = [...root.querySelectorAll('[role="option"]')]
+          /** @type {Record<string, Record<string, string>>} */
+          const read = {}
+          for (const [name, [index, selector]] of Object.entries(picks)) {
+            const row = rows[index]
+            const el = /** @type {Element} */ (selector ? row.querySelector(selector) : row)
+            const style = getComputedStyle(el)
+            read[name] = {
+              fill: style.backgroundColor,
+              text: style.color,
+              border: style.borderTopColor,
+              ring: style.outlineColor,
+            }
+          }
+          return { system, read }
+        },
+        { id, picks }
+      )
+    const kind = page.getByRole('combobox', { name: 'Distribution kind', exact: true })
+    await kind.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowDown')
+    const single = await looks('kind', {
+      chosen: [3, null],
+      disabled: [4, null],
+      disabledIcon: [4, '.option-icon'],
+      disabledReason: [4, '.description'],
+    })
+    const { system } = single
+    // The keyboard ring on a chosen, Highlight row is HighlightText, so it shows.
+    expect(single.read.chosen.fill).toBe(system.Highlight)
+    expect(single.read.chosen.ring).toBe(system.HighlightText)
+    for (const part of ['disabled', 'disabledIcon', 'disabledReason'])
+      expect(single.read[part].text, part).toBe(system.GrayText)
+    await page.keyboard.press('Escape')
+
+    const tags = page.getByRole('combobox', { name: 'Tags', exact: true })
+    await tags.focus()
+    await page.keyboard.press('Enter')
+    const several = await looks('tags', {
+      chosenDisabled: [3, null],
+      chosenDisabledBox: [3, '.mark'],
+    })
+    // A chosen option that is disabled is GrayText, as a disabled checked box is.
+    expect(several.read.chosenDisabled.fill).toBe(system.GrayText)
+    expect(several.read.chosenDisabled.text).toBe(system.Canvas)
+    expect(several.read.chosenDisabledBox.fill).toBe(system.Canvas)
+    expect(several.read.chosenDisabledBox.border).toBe(system.Canvas)
+  })
+
   for (const theme of THEMES)
     test(`selects pass axe, closed and open, in the ${theme.name} theme`, async ({ page }) => {
       await open(page, theme)

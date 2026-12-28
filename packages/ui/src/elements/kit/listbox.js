@@ -15,7 +15,7 @@
  * the combobox's reach.
  */
 import { RAISED_CSS } from './popover.js'
-import { open, close, isOpen, follow } from './layer.js'
+import { open, close, isOpen, follow, within } from './layer.js'
 import './icon.js'
 
 /**
@@ -41,6 +41,7 @@ export const OPTION_CSS = `
 .option.active { background: var(--st-color-bg-subtle); }
 .keyed .option.active { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: calc(-1 * var(--st-stroke-focus)); }
 .option.selected { background: var(--st-color-accent-subtle); }
+.option.selected.active { background: var(--st-color-bg-subtle); }
 .option.selected .mark strata-icon { visibility: visible; }
 .option[aria-disabled="true"], .option[aria-disabled="true"] .option-icon, .option[aria-disabled="true"] .description { color: var(--st-color-text-tertiary); }
 .multiple .mark { border: var(--st-stroke-control) solid var(--st-color-border-strong); }
@@ -49,24 +50,29 @@ export const OPTION_CSS = `
 .multiple .option[aria-disabled="true"] .mark { border-color: var(--st-color-border-default); }
 .multiple .selected[aria-disabled="true"] .mark { background: var(--st-color-border-default); }
 @media (forced-colors: active) {
-  .option.selected { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .option.selected, .option.selected.active { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   .option.selected .mark, .option.selected .option-icon, .option.selected .description { color: HighlightText; }
   .multiple .selected .mark { background: HighlightText; border-color: HighlightText; color: Highlight; }
   .keyed .option.active { outline-color: Highlight; }
-  .option[aria-disabled="true"], .option[aria-disabled="true"] .description { color: GrayText; }
+  .keyed .option.selected.active { outline-color: HighlightText; }
+  .option[aria-disabled="true"], .option[aria-disabled="true"] :is(.option-icon, .description, .mark) { color: GrayText; }
+  .multiple .option[aria-disabled="true"] .mark { border-color: GrayText; }
+  .option.selected[aria-disabled="true"], .option.selected[aria-disabled="true"] :is(.option-icon, .description, .mark) { background: GrayText; color: Canvas; }
+  .multiple .selected[aria-disabled="true"] .mark { background: Canvas; border-color: Canvas; color: GrayText; }
 }
 `
 
 /** The popup's and the list's styles, for the control's own stylesheet. */
 export const LISTBOX_CSS = `
-.popup { position: fixed; inset: auto; left: var(--st-overlay-x, 0); top: var(--st-overlay-y, 0); margin: 0; box-sizing: border-box; padding: var(--st-space-2); ${RAISED_CSS} min-width: var(--st-overlay-anchor-width, 0); max-width: min(400px, var(--st-overlay-max-width, 400px)); max-height: var(--st-overlay-max-height, none); flex-direction: column; overflow: hidden; opacity: 1; transition: opacity var(--st-duration-base) var(--st-ease-standard); }
+.popup { position: fixed; inset: auto; left: var(--st-overlay-x, 0); top: var(--st-overlay-y, 0); margin: 0; box-sizing: border-box; padding: var(--st-space-2); ${RAISED_CSS} min-width: min(var(--st-overlay-anchor-width, 0px), var(--st-overlay-max-width, 100vw)); max-width: min(400px, var(--st-overlay-max-width, 400px)); max-height: var(--st-overlay-max-height, none); flex-direction: column; overflow: hidden; opacity: 1; transition: opacity var(--st-duration-base) var(--st-ease-standard); }
 .popup:popover-open { display: flex; }
 @starting-style { .popup:popover-open { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .popup { transition: none; } }
 [role="listbox"] { flex: 0 1 auto; min-height: 0; max-height: calc(10.5 * var(--st-control-standard)); overflow-y: auto; overscroll-behavior: contain; outline: none; }
 [role="listbox"][hidden] { display: none; }
 .group-label { display: flex; align-items: center; height: var(--st-control-compact); padding: 0 var(--st-space-4); color: var(--st-color-text-secondary); font: var(--st-type-label); }
-[role="group"] + [role="group"] { margin-top: var(--st-space-2); padding-top: var(--st-space-2); border-top: var(--st-stroke-hairline) solid var(--st-color-border-subtle); }
+[role="group"] ~ [role="group"] { margin-top: var(--st-space-2); padding-top: var(--st-space-2); border-top: var(--st-stroke-hairline) solid var(--st-color-border-subtle); }
+[role="group"]:has(+ [role="option"]) { margin-bottom: var(--st-space-2); padding-bottom: var(--st-space-2); border-bottom: var(--st-stroke-hairline) solid var(--st-color-border-subtle); }
 .status-line { padding: var(--st-space-2) var(--st-space-4); color: var(--st-color-text-secondary); font: var(--st-type-small); }
 .status-line:empty { display: none; }
 ${OPTION_CSS}`
@@ -121,6 +127,8 @@ export class Listbox {
   #status
   /** @type {Option[]} */
   #options = []
+  /** The options as last drawn, as text, so edits made in place are seen. */
+  #key = '[]'
   /** @type {HTMLElement[]} the rows, once drawn */
   #rows = []
   #drawn = false
@@ -177,12 +185,13 @@ export class Listbox {
   /** Listens to presses on the list until the control leaves the page, and closes it then. */
   wire() {
     const control = this.#control
-    // A press on an option or a group's label keeps focus on the combobox; one on the list's own
-    // scrollbar does not land on either, so it scrolls as usual.
-    control.listen(this.#list, 'mousedown', (/** @type {MouseEvent} */ event) => {
-      if (/** @type {Element} */ (event.target).closest('.option, .group-label'))
-        event.preventDefault()
+    // A press anywhere in the popup keeps focus on the combobox, except one on the list's own
+    // scrollbar, which scrolls as usual; focus the list takes that way goes straight back.
+    const list = this.#list
+    control.listen(this.#popup, 'mousedown', (/** @type {MouseEvent} */ event) => {
+      if (event.target !== list || event.offsetX < list.clientWidth) event.preventDefault()
     })
+    control.listen(list, 'focus', () => this.#trigger.focus({ preventScroll: true }))
     control.listen(this.#list, 'click', (/** @type {MouseEvent} */ event) => {
       const index = this.#indexOf(event.target)
       if (index >= 0) this.#choose(index)
@@ -204,9 +213,11 @@ export class Listbox {
    * @param {Option[]} options
    */
   set options(options) {
-    if (JSON.stringify(options) === JSON.stringify(this.#options)) return
+    const key = JSON.stringify(options)
+    if (key === this.#key) return
     const active = this.#options[this.#active]?.value
-    this.#options = options
+    this.#key = key
+    this.#options = structuredClone(options)
     this.#drawn = false
     if (!this.open) return
     this.#draw()
@@ -225,13 +236,23 @@ export class Listbox {
     if (multiple === this.#multiple) return
     this.#multiple = multiple
     this.#drawn = false
-    if (this.open) this.#draw()
+    if (!this.open) return
+    this.#draw()
+    this.#setActive(this.#active, this.#keyed)
   }
 
   /** The list's accessible name: its control's label. @param {string} label */
   set label(label) {
     if (label) this.#list.setAttribute('aria-label', label)
     else this.#list.removeAttribute('aria-label')
+  }
+
+  /**
+   * Whether a node is in the popup, as focus a press on its scrollbar gives the list is.
+   * @param {Node|null} node
+   */
+  holds(node) {
+    return !!node && within(node, this.#popup)
   }
 
   /** Whether the list is open. */
@@ -257,6 +278,8 @@ export class Listbox {
     if (!this.#drawn) this.#draw()
     open(this.#overlay)
     this.#trigger.setAttribute('aria-expanded', 'true')
+    // The status is read when it changes, so each opening of an empty list says so.
+    this.#status.textContent = this.#line.textContent
     this.#unfollow?.()
     this.#unfollow = follow(
       this.#popup,
@@ -296,6 +319,7 @@ export class Listbox {
     this.#unfollow = null
     this.#trigger.setAttribute('aria-expanded', 'false')
     this.#trigger.removeAttribute('aria-activedescendant')
+    this.#status.textContent = ''
     this.#setActive(-1, false)
   }
 
@@ -397,7 +421,7 @@ export class Listbox {
     const empty = !options.length
     this.#list.hidden = empty
     this.#line.textContent = empty ? 'No options' : ''
-    this.#status.textContent = this.#line.textContent
+    if (this.open) this.#status.textContent = this.#line.textContent
     this.#drawn = true
     this.#mark()
   }

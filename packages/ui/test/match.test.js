@@ -35,6 +35,14 @@ describe('typeaheadIndex', () => {
   it('searches a longer query from the current item, so a query growing keeps its match', () => {
     assert.equal(find('fo', 2), 2)
     assert.equal(find('ti', 2), 4)
+    // Two labels share the prefix: from the second, the query stays there; from none, the first.
+    const methods = ['Method call', 'Method return', 'Time']
+    const at = (/** @type {string} */ query, /** @type {number} */ from) =>
+      typeaheadIndex({ count: methods.length, label: i => methods[i], from, query })
+    assert.equal(at('me', 1), 1)
+    assert.equal(at('met', 1), 1)
+    assert.equal(at('me', -1), 0)
+    assert.equal(at('me', 2), 0)
   })
 
   it('wraps past the end to the start', () => {
