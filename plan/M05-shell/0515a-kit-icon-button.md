@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504a](../M05-shell/0504a-kit-overlays.md), [0514](../M05-shell/0514-icons.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | done | [0503](../M05-shell/0503-kit-controls.md), [0504a](../M05-shell/0504a-kit-overlays.md), [0514](../M05-shell/0514-icons.md) |
 
 ## Read first
 
@@ -25,15 +25,15 @@ Write these tests first, in `packages/ui/test/kit-select.spec.js`. Run them and 
 
 - [x] An icon button has an accessible name, and its tooltip shows its shortcut: the name is its label; its own tooltip shows the label and the shortcut and describes nothing; its description is the shortcut alone, or the reason and the shortcut when it is disabled; and a page tooltip given to it replaces its own
 - [x] An icon button is fully keyboard-operable and passes axe with no serious violations in the light, dark, contrast-light and contrast-dark themes: Enter and Space activate it; a disabled one ignores them and gives its reason; a toggle flips `aria-pressed` and reports `strata:value-changed`; and changing its icon or label keeps focus
-- [ ] The icon button matches its visual snapshots in light, dark and contrast themes: its variants and sizes, pressed, disabled, pressed and disabled, and a shown tooltip
+- [x] The icon button matches its visual snapshots in light, dark and contrast themes: its variants and sizes, pressed, disabled, pressed and disabled, and a shown tooltip
 
 ## Done when
 
-- [ ] Every test above passes, and no test was weakened, skipped or deleted to get there
-- [ ] `npm run check` passes
+- [x] Every test above passes, and no test was weakened, skipped or deleted to get there
+- [x] `npm run check` passes
 - [x] New or changed public APIs have JSDoc, and facade methods have help metadata
-- [ ] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
-- [ ] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
+- [x] The [definition of done](../../docs/guidelines/engineering/23-definition-of-done.md) holds for this change
+- [x] Status above is `done`, the task is ticked in [ROADMAP.md](../ROADMAP.md), and a line is added to [LOG.md](../LOG.md)
 
 ## Notes
 
@@ -57,8 +57,10 @@ Write these tests first, in `packages/ui/test/kit-select.spec.js`. Run them and 
   - Playwright will not click an `aria-disabled` button without `force: true`.
   - A toggle's Space and Enter are clicks.
   - Chromium's emulated forced colours give HighlightText and Canvas the same value, so the test compares raw system colours.
+- **Baselines.** CI's Chromium rendered the 4 visual baselines through the Candidate baselines workflow (run 52183298219): every look in each theme, with a shown tooltip. The human approved them, and they were committed unchanged, with checksums checked against the download.
+- **Checks.** Locally:
+  - format, lint, typecheck, the 802 Node tests, build, size and licences;
+  - every non-visual Chromium browser test, and the 46 older browser tests.
+
+  Firefox, WebKit and the visual tests run first in CI, on the pull request.
 - **Sizes.** strata-ui is 178.6 KB of 220 KB. The icon button is about 3.9 KB minified, mostly CSS, which the minifier leaves as written.
-
-## Remaining
-
-- The 4 visual baselines, one per theme: rendered with CI's Chromium by the Candidate baselines workflow, for the human's approval, then committed unchanged.
