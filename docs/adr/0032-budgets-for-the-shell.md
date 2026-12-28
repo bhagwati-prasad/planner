@@ -1,6 +1,6 @@
 # 0032 Budgets for the shell: strata-ui 400 KB, and 780 KB for core and UI at startup
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-28
 
 ## Context and problem
@@ -191,9 +191,9 @@ M06 adds 4.5 to 11.5 KB of UI. M07 adds 15 to 29 KB, most of it 0703's comment t
 
 ## Decision outcome
 
-Pending the human's decision.
+Chosen option: 2 and 3 together, guarded by a startup benchmark, with the decisions at the end answered as recommended, decided by the human on 2026-12-28.
 
-**Proposed:** options 2 and 3 together, guarded by a startup benchmark. Option 4 comes back in its own ADR before R1. The decisions at the end are answered as recommended.
+**In short:** options 2 and 3 together, guarded by a startup benchmark. Option 4 comes back in its own ADR before R1.
 
 **Spec §21, line 19, becomes:**
 
