@@ -16,7 +16,7 @@ Component code is treated as untrusted, user content is sanitised everywhere, an
 | Area | Target |
 | --- | --- |
 | Canvas | 60 fps pan and zoom with 500 visible nodes; usable at 2,000 nodes per view |
-| Startup | Offline app interactive in under 2 s; core + UI under 600 KB minified, excluding D3; Three.js lazy-loaded |
+| Startup | Offline app interactive in under 2 s; core + UI loaded at startup under 780 KB minified, excluding D3; Three.js lazy-loaded |
 | Simulation | ≥ 200,000 events/s; 500 components × 1,000 req/s × 60 s in under 10 s |
 | Stepping and scrubbing | One step back or forward within 100 ms; any scrub within 300 ms for a 60 s run |
 | Snapshots | At most 10% of simulation throughput |

@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504b](../M05-shell/0504b-kit-dialog-tabs.md), [0515a](../M05-shell/0515a-kit-icon-button.md), [0515b](../M05-shell/0515b-kit-select.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504b](../M05-shell/0504b-kit-dialog-tabs.md), [0515a](../M05-shell/0515a-kit-icon-button.md), [0515b](../M05-shell/0515b-kit-select.md), [0516](../M05-shell/0516-smaller-ui.md) |
 
 ## Read first
 

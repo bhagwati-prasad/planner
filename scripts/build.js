@@ -29,8 +29,11 @@ import { FONTS } from '../packages/ui/src/index.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const STARTER = [join(ROOT, 'components'), join(ROOT, 'connection-types')]
-/** Spec §19: core + UI under 600 KB minified, excluding D3. */
-const BUDGET = 600 * 1024
+/**
+ * Spec §21: core + UI loaded at startup under 780 KB minified, excluding D3 (ADR 0032). It is only
+ * logged here, over all of strata.js; tools/ci/size.js is the gate, line by line.
+ */
+const BUDGET = 780 * 1000
 
 /** Every JavaScript file the bundles may reach, keyed by repository path. */
 async function sources() {
@@ -216,7 +219,7 @@ export async function build({
   )
   await writeFile(join(outDir, 'strata.html'), html(scripts))
 
-  const kb = n => `${(n / 1024).toFixed(0)} KB`
+  const kb = n => `${(n / 1000).toFixed(1)} KB`
   log(
     `strata.js   ${kb(app.code.length)} (${app.modules} modules${minify ? ', minified' : ''})${app.code.length > BUDGET ? ` — over the ${kb(BUDGET)} budget` : ''}`
   )

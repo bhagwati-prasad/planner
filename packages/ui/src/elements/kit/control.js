@@ -135,23 +135,30 @@ export class KitControl extends StrataElement {
 
   /**
    * Handles keys on a part until the control leaves the page. A handled key is taken: its default
-   * is prevented and it goes no further, so the app's shortcuts never see it. Keys that confirm
-   * text being composed, such as an IME's Enter, are left to the composition.
+   * is prevented and it goes no further, so the app's shortcuts never see it, unless its handler
+   * returns `false`, as one for Tab does that lets focus move. Keys that confirm text being
+   * composed, such as an IME's Enter, are left to the composition.
    * @param {EventTarget} part
-   * @param {Record<string, (event: KeyboardEvent) => void>} handlers  by `key`, with `Shift+` for
-   *   Shift, such as 'Shift+ArrowUp'
+   * @param {Record<string, (event: KeyboardEvent) => void|boolean>} handlers  by `key`, with
+   *   `Shift+` for Shift, such as 'Shift+ArrowUp', and `Alt+` when Alt is the only modifier, such
+   *   as 'Alt+ArrowDown'; `Printable` takes any other single character typed without Ctrl, Meta
+   *   or Alt (ADR 0031)
    * @example this.keys(box, { ' ': () => this.toggle() })
    */
   keys(part, handlers) {
     this.listen(part, 'keydown', (/** @type {KeyboardEvent} */ event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.ctrlKey || event.metaKey) return
       if (event.isComposing || event.keyCode === 229) return
       const key = event.key === 'Spacebar' ? ' ' : event.key
-      const handler = (event.shiftKey && handlers[`Shift+${key}`]) || handlers[key]
+      const handler = event.altKey
+        ? !event.shiftKey && handlers[`Alt+${key}`]
+        : (event.shiftKey && handlers[`Shift+${key}`]) ||
+          handlers[key] ||
+          ([...key].length === 1 && handlers.Printable)
       if (!handler) return
+      if (handler(event) === false) return
       event.preventDefault()
       event.stopPropagation()
-      handler(event)
     })
   }
 }

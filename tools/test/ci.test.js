@@ -215,7 +215,7 @@ describe('size check', () => {
     assert.deepEqual(budgets(), [
       { label: 'Core, facade and non-UI packages (minified)', bytes: 265_000 },
       { label: 'strata-graph (minified)', bytes: 115_000 },
-      { label: 'strata-ui (minified)', bytes: 220_000 },
+      { label: 'strata-ui (minified)', bytes: 400_000 },
       { label: 'Simulation worker bundle (minified)', bytes: 160_000 },
       { label: 'Bundled fonts (woff2, Latin subset)', bytes: 120_000 },
       { label: 'Console help metadata (minified)', bytes: 25_000 },

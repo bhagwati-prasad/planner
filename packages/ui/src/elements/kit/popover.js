@@ -17,8 +17,15 @@ import { define } from '../base.js'
 import { KitOverlay } from './overlay.js'
 import { open, close, isOpen, follow, within, deepActive } from './layer.js'
 
+/**
+ * The look of a raised overlay, as declarations: the popover's, and the listbox's (ADR 0031).
+ * @example `.popup { ${RAISED_CSS} padding: var(--st-space-2); }`
+ */
+export const RAISED_CSS =
+  'border: var(--st-stroke-hairline) solid var(--st-color-border-raised); border-radius: var(--st-radius-lg); background: var(--st-color-bg-raised); color: var(--st-color-text-primary); font: var(--st-type-body); box-shadow: var(--st-elevation-1);'
+
 const POPOVER_CSS = `
-:host { padding: var(--st-space-5); border: var(--st-stroke-hairline) solid var(--st-color-border-raised); border-radius: var(--st-radius-lg); background: var(--st-color-bg-raised); color: var(--st-color-text-primary); font: var(--st-type-body); box-shadow: var(--st-elevation-1); max-width: min(400px, var(--st-overlay-max-width, 400px)); overflow: auto; overscroll-behavior: contain; outline: none; opacity: 1; transition: opacity var(--st-duration-base) var(--st-ease-standard); }
+:host { padding: var(--st-space-5); ${RAISED_CSS} max-width: min(400px, var(--st-overlay-max-width, 400px)); overflow: auto; overscroll-behavior: contain; outline: none; opacity: 1; transition: opacity var(--st-duration-base) var(--st-ease-standard); }
 :host(:popover-open) { display: block; }
 :host(:focus-visible) { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: var(--st-space-1); }
 @media (forced-colors: active) { :host(:focus-visible) { outline-color: Highlight; } }
