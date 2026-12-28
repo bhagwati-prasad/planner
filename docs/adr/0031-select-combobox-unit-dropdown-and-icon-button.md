@@ -237,7 +237,7 @@ Chosen option: 1, as the tables give it, with the open questions answered as rec
 
 ## Amendments
 
-- 2026-12-28, task 0515b's review, for the human to confirm. Each closes a gap the tables leave:
+- 2026-12-28, task 0515b's review, confirmed by the human on 2026-12-28. Each closes a gap the tables leave:
   - **Forced colours.** The keyboard ring on a chosen option, whose row is Highlight, is HighlightText, so focus stays visible (§10). A chosen option that is disabled is GrayText with Canvas text, as a disabled checked box is.
   - **Active and chosen.** An active option that is also chosen takes the active fill, `--st-color-bg-subtle`; its check or box marks it chosen.
   - **Groups.** The first ungrouped option after a group is set apart by a hairline under the group.

@@ -133,7 +133,7 @@ The Web Components UI over the facade: tokens, kit, layout, canvas adapter, libr
 - [x] [0504b UI kit: dialog, tabs and count badge](M05-shell/0504b-kit-dialog-tabs.md) (after 0504a)
 - [x] [0514 Icons: strata-icon and the interface sprite](M05-shell/0514-icons.md) (after 0502)
 - [x] [0515a UI kit: icon button](M05-shell/0515a-kit-icon-button.md) (after 0503, 0504a, 0514)
-- [ ] [0515b UI kit: listbox and select](M05-shell/0515b-kit-select.md) (after 0503, 0504a, 0514)
+- [x] [0515b UI kit: listbox and select](M05-shell/0515b-kit-select.md) (after 0503, 0504a, 0514)
 - [ ] [0515c UI kit: unit dropdown](M05-shell/0515c-kit-unit-dropdown.md) (after 0515b)
 - [ ] [0515d UI kit: combobox](M05-shell/0515d-kit-combobox.md) (after 0515b)
 - [ ] [0504c UI kit: menu and toast](M05-shell/0504c-kit-menu-toast.md) (after 0504a, 0504b, 0514, 0515a, 0515b)
