@@ -12,6 +12,8 @@ const SCENE_CSS = `
 .selects strata-select { width: 200px; }
 .low { margin-top: 360px; padding-inline: 16px; }
 .low strata-select { width: 200px; }
+#after { display: block; margin: 400px 16px 0; }
+#host button { min-width: 32px; min-height: 28px; padding: 0 var(--st-space-4); border: var(--st-stroke-control) solid var(--st-color-border-control); border-radius: var(--st-radius-sm); background: var(--st-color-bg-surface); color: var(--st-color-text-primary); font: var(--st-type-label); }
 `
 
 /** Adopts the scenes' stylesheet once. */

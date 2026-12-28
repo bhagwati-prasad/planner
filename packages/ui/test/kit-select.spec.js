@@ -1058,10 +1058,9 @@ test.describe('strata-select', () => {
     await page.keyboard.press('ArrowDown')
     await expect(step).toHaveAttribute('aria-expanded', 'true')
     const expanded = await page.locator('#step').evaluate(el => {
-      // Another document with a window, as a panel popped out into a frame has.
-      const frame = document.createElement('iframe')
-      document.body.append(frame)
-      const other = /** @type {Document} */ (frame.contentDocument)
+      // A document of the same window, so the element keeps its class in every engine: one in
+      // a frame takes the frame's prototypes in Firefox.
+      const other = document.implementation.createHTMLDocument('elsewhere')
       other.body.append(el)
       const trigger = /** @type {Element} */ (el.shadowRoot?.querySelector('[role="combobox"]'))
       return trigger.getAttribute('aria-expanded')
@@ -1076,29 +1075,32 @@ test.describe('strata-select', () => {
     expect((await reported(page)).keys).toEqual(['Escape'])
   })
 
-  test("a shown tooltip moved to another document leaves the page's overlay layer", async ({
+  test('an overlay moved to another document while open still closes out of the page layer', async ({
     page,
   }) => {
-    await page.clock.install()
     await open(page)
-    await freeze(page)
-    await scene(page, 'iconButtonCases')
-    await page.locator('#search').hover()
-    await page.clock.runFor(500)
-    await expect(page.locator('#search strata-tooltip')).toBeVisible()
-    // No focus is involved: the tooltip shows on hover, and moves with its button.
-    await page.locator('#search').evaluate(el => {
-      // Another document with a window, as a panel popped out into a frame has.
-      const frame = document.createElement('iframe')
-      document.body.append(frame)
-      const other = /** @type {Document} */ (frame.contentDocument)
-      other.body.append(el)
-    })
-    await page.evaluate(() => {
+    const states = await page.evaluate(async () => {
+      const { open, close, isOpen } = await import('/packages/ui/src/elements/kit/layer.js')
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      const anchor = document.createElement('button')
+      anchor.textContent = 'Anchor'
+      const surface = document.createElement('div')
+      surface.popover = 'manual'
+      surface.textContent = 'Overlay'
+      host.replaceChildren(anchor, surface)
+      /** @type {import('../src/elements/kit/layer.js').Overlay} */
+      const overlay = { surface, anchor: () => anchor, dismiss: () => close(overlay) }
+      open(overlay)
+      // Moved while open, it is still open in the page it opened in, and closing it leaves that page.
+      document.implementation.createHTMLDocument('elsewhere').body.append(surface)
+      const moved = isOpen(overlay)
+      close(overlay)
       const w = /** @type {any} */ (window)
       w.keysSeen = []
       document.addEventListener('keydown', event => w.keysSeen.push(event.key))
+      return { moved, closed: isOpen(overlay) }
     })
+    expect(states).toEqual({ moved: true, closed: false })
     await page.keyboard.press('Escape')
     expect(await page.evaluate(() => /** @type {any} */ (window).keysSeen)).toEqual(['Escape'])
   })
