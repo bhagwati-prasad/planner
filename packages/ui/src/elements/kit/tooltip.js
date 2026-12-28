@@ -132,6 +132,15 @@ export class StrataTooltip extends KitOverlay {
     return isOpen(this.#overlay)
   }
 
+  /**
+   * Hides the tooltip as Escape does: it stays hidden until hover and focus on its anchor end, as
+   * when a control opens a list over it (ADR 0031).
+   * @example tooltipFor(this)?.dismiss()
+   */
+  dismiss() {
+    this.#dismiss('escape')
+  }
+
   /** The reason its anchor, a disabled kit control, gives; set by the control. */
   get reason() {
     return this.#reason

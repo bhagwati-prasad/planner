@@ -235,7 +235,8 @@ function rootsOf(node) {
  * or the overlay changes size, or anything holding the anchor scrolls; the overlay's own scrolling
  * moves nothing, and placing it again keeps its scroll. Positions go in the overlay's own
  * stylesheet as `--st-overlay-x`, `--st-overlay-y`, `--st-overlay-max-width` and
- * `--st-overlay-max-height`, which OVERLAY_CSS reads.
+ * `--st-overlay-max-height`, which OVERLAY_CSS reads, with the anchor's width as
+ * `--st-overlay-anchor-width` for a list as wide as its field (ADR 0031).
  * @param {HTMLElement} surface @param {Element} anchor
  * @param {{ side?: import('./place.js').Side, align?: import('./place.js').Align, gap?: number, margin?: number }} options
  * @param {CSSStyleSheet} sheet  the overlay's own stylesheet
@@ -250,10 +251,13 @@ export function follow(surface, anchor, options, sheet, lost) {
   const view = /** @type {Window & typeof globalThis} */ (doc.defaultView)
   const margin = options.margin ?? 8
   const abort = new AbortController()
-  /** @param {number} x @param {number} y @param {string} width @param {string} height */
-  const write = (x, y, width, height) =>
+  /**
+   * @param {number} x @param {number} y @param {string} width @param {string} height
+   * @param {number} anchorWidth
+   */
+  const write = (x, y, width, height, anchorWidth) =>
     sheet.replaceSync(
-      `:host { --st-overlay-x: ${x}px; --st-overlay-y: ${y}px; --st-overlay-max-width: ${width}; --st-overlay-max-height: ${height}; }`
+      `:host { --st-overlay-x: ${x}px; --st-overlay-y: ${y}px; --st-overlay-max-width: ${width}; --st-overlay-max-height: ${height}; --st-overlay-anchor-width: ${anchorWidth}px; }`
     )
   const update = () => {
     if (abort.signal.aborted) return
@@ -263,16 +267,12 @@ export function follow(surface, anchor, options, sheet, lost) {
       height: doc.documentElement.clientHeight,
     }
     const { scrollTop, scrollLeft } = surface
+    const box = anchor.getBoundingClientRect()
     // Measured at its own size first, then placed with the room it has.
-    write(0, 0, `${viewport.width - 2 * margin}px`, 'none')
+    write(0, 0, `${viewport.width - 2 * margin}px`, 'none', box.width)
     const { width, height } = surface.getBoundingClientRect()
-    const at = place({
-      ...options,
-      anchor: anchor.getBoundingClientRect(),
-      size: { width, height },
-      viewport,
-    })
-    write(at.x, at.y, `${at.maxWidth}px`, `${at.maxHeight}px`)
+    const at = place({ ...options, anchor: box, size: { width, height }, viewport })
+    write(at.x, at.y, `${at.maxWidth}px`, `${at.maxHeight}px`, box.width)
     surface.scrollTop = scrollTop
     surface.scrollLeft = scrollLeft
   }

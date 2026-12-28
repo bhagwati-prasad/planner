@@ -2,7 +2,9 @@
 // The kit's choosers and icon-only button (tasks 0515a to 0515d, ADR 0031). 0515a: an icon button
 // is named by its label, which its own tooltip shows with the shortcut; its description is the
 // shortcut, or the reason and the shortcut when it is disabled; and a toggle reports `aria-pressed`.
-// Tooltip timing runs on Playwright's clock.
+// 0515b: a select is the APG select-only combobox on the shared listbox, with focus kept on it,
+// type-ahead, and nothing committed by accident. Tooltip and type-ahead timing run on Playwright's
+// clock.
 import { test, expect } from '../../../tools/testing/playwright.js'
 import { seriousViolations } from '../../../tools/testing/axe.js'
 import { THEMES, open, noErrors, recordChanges, changes } from './kit-harness.js'
@@ -17,7 +19,7 @@ test.afterEach(noErrors)
 /**
  * Shows one of kit-select-fixtures.js's scenes in the harness's host.
  * @param {import('@playwright/test').Page} page
- * @param {'iconButtons'|'iconButtonCases'|'triggersAndLabels'} name
+ * @param {'iconButtons'|'iconButtonCases'|'triggersAndLabels'|'selects'|'selectInPopover'|'longSelect'} name
  */
 async function scene(page, name) {
   await page.evaluate(async ({ scenes, name }) => (await import(scenes))[name](), {
@@ -384,4 +386,511 @@ test.describe('strata-icon-button', () => {
         })
       }
     )
+})
+
+/**
+ * Checks which option a select's combobox points at as its active descendant.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Locator} combobox @param {string} name
+ */
+async function expectActive(page, combobox, name) {
+  const option = page.getByRole('option', { name, exact: true })
+  await expect(option).toBeVisible()
+  const id = /** @type {string} */ (await option.getAttribute('id'))
+  await expect(combobox).toHaveAttribute('aria-activedescendant', id)
+}
+
+/** What a scene has reported: each select's value changes, and the keys the page saw. @param {import('@playwright/test').Page} page */
+const reported = page =>
+  page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    return { log: w.log, keys: w.keysSeen }
+  })
+
+/** A select's value. @param {import('@playwright/test').Page} page @param {string} id */
+const valueOf = (page, id) => page.locator(`#${id}`).evaluate(el => /** @type {any} */ (el).value)
+
+test.describe('strata-select', () => {
+  test('a closed select opens on Enter, Space, Down, Up or Alt+Down at its selected option, on Home and End at the ends, and on a typed key, never committing while closed', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    await expect(step).toHaveAttribute('aria-controls', /.+/)
+    await expect(step).toHaveAttribute('aria-haspopup', 'listbox')
+    await expect(step).toHaveText('Event')
+    await step.focus()
+    for (const key of ['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Alt+ArrowDown']) {
+      await page.keyboard.press(key)
+      await expect(step, key).toHaveAttribute('aria-expanded', 'true')
+      await expect(page.getByRole('listbox', { name: 'Step unit' })).toBeVisible()
+      await expectActive(page, step, 'Event')
+      await page.keyboard.press('Escape')
+      await expect(step, key).toHaveAttribute('aria-expanded', 'false')
+      await expect(step).not.toHaveAttribute('aria-activedescendant')
+      await expect(step).toBeFocused()
+    }
+    await page.keyboard.press('End')
+    await expectActive(page, step, 'Time')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Home')
+    await expectActive(page, step, 'Event')
+    await page.keyboard.press('Escape')
+    // A typed key opens the list and types ahead from the selected option, committing nothing.
+    await page.keyboard.press('m')
+    await expect(step).toHaveAttribute('aria-expanded', 'true')
+    await expectActive(page, step, 'Method call')
+    await page.keyboard.press('Escape')
+    expect(await valueOf(page, 'step')).toBe('event')
+
+    // With nothing selected, the list opens on the first option, and the placeholder shows.
+    const empty = page.getByRole('combobox', { name: 'Kind', exact: true })
+    await expect(empty).toHaveText('Mixed')
+    await empty.focus()
+    await page.keyboard.press('ArrowDown')
+    await expectActive(page, empty, 'Constant, one value')
+    await page.keyboard.press('Escape')
+    expect((await reported(page)).log).toEqual([])
+  })
+
+  test('an open select moves by one, by ten and to the ends without wrapping, and commits on Enter, Space, Alt+Up or a click, reporting the value once the list has closed', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    await step.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowUp')
+    await expectActive(page, step, 'Event')
+    await expect(page.getByRole('option', { name: 'Event', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await page.keyboard.press('ArrowDown')
+    await expectActive(page, step, 'Hop')
+    // The active option is the selected one, as APG's select-only combobox has it.
+    await expect(page.getByRole('option', { name: 'Hop', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await expect(page.getByRole('option', { name: 'Event', exact: true })).not.toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    // A disabled option is reached, and gives its reason in its name.
+    await page.keyboard.press('ArrowDown')
+    const followed = page.getByRole('option', { name: 'Followed hop, Follow a request first' })
+    await expectActive(page, step, 'Followed hop, Follow a request first')
+    await expect(followed).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowDown')
+    await expectActive(page, step, 'Time')
+    await page.keyboard.press('PageUp')
+    await expectActive(page, step, 'Event')
+    await page.keyboard.press('PageDown')
+    await expectActive(page, step, 'Time')
+    await page.keyboard.press('Home')
+    await expectActive(page, step, 'Event')
+
+    // Enter commits and closes; the change is reported once the list has closed.
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    await expect(step).toHaveText('Hop')
+    await expect(page.locator('#step')).toHaveAttribute('value', 'hop')
+    // Space, with no query being typed, commits as Enter does.
+    await page.keyboard.press(' ')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press(' ')
+    await expect(step).toHaveText('Method call')
+    // Alt+Up commits and closes.
+    await page.keyboard.press('Alt+ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Alt+ArrowUp')
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    await expect(step).toHaveText('Time')
+    // A press on the trigger opens the list, and a click on an option commits it; focus stays on
+    // the trigger throughout.
+    await step.click()
+    await expect(step).toHaveAttribute('aria-expanded', 'true')
+    await page.getByRole('option', { name: 'Hop', exact: true }).click()
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    await expect(step).toBeFocused()
+    await expect(step).toHaveText('Hop')
+    // A second press on the trigger closes the list it opened.
+    await step.click()
+    await expect(step).toHaveAttribute('aria-expanded', 'true')
+    await step.click()
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    expect((await reported(page)).log).toEqual([
+      { id: 'step', value: 'hop', open: false },
+      { id: 'step', value: 'method', open: false },
+      { id: 'step', value: 'time', open: false },
+      { id: 'step', value: 'hop', open: false },
+    ])
+  })
+
+  test('Tab commits only an option a key moved to, Escape and a press outside close without change, and a disabled option is reached but never chosen', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    const next = page.getByRole('combobox', { name: 'Kind', exact: true })
+    await step.focus()
+    // Opened and left with Tab, nothing a key moved to: no change, and focus moves on.
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(next).toBeFocused()
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    expect(await valueOf(page, 'step')).toBe('event')
+    // The pointer resting on an option makes it active, but Tab still chooses nothing.
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Enter')
+    await page.getByRole('option', { name: 'Time', exact: true }).hover()
+    await expectActive(page, step, 'Time')
+    await page.keyboard.press('Tab')
+    await expect(next).toBeFocused()
+    expect(await valueOf(page, 'step')).toBe('event')
+    // A key moved the active option: Tab commits it.
+    await page.keyboard.press('Shift+Tab')
+    await expect(step).toBeFocused()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Tab')
+    await expect(next).toBeFocused()
+    expect(await valueOf(page, 'step')).toBe('hop')
+
+    // A disabled option is never chosen, by Enter, Space, a click or Tab, and the list stays open.
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expectActive(page, step, 'Followed hop, Follow a request first')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press(' ')
+    await page
+      .getByRole('option', { name: 'Followed hop, Follow a request first' })
+      .click({ force: true })
+    await expect(step).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Shift+Tab')
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    expect(await valueOf(page, 'step')).toBe('hop')
+
+    // Escape closes without change and keeps focus; so does a press outside.
+    await step.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Escape')
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    await expect(step).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.mouse.click(BLANK.x, BLANK.y)
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    expect(await valueOf(page, 'step')).toBe('hop')
+    expect((await reported(page)).log).toEqual([{ id: 'step', value: 'hop', open: false }])
+  })
+
+  test('a multiple select toggles options on Enter, Space and a click and stays open, marking each with aria-checked', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const tags = page.getByRole('combobox', { name: 'Tags', exact: true })
+    // The chosen labels show in option order, whatever order the value was given in.
+    await expect(tags).toHaveText('API, Database')
+    await tags.focus()
+    await page.keyboard.press('Enter')
+    const list = page.getByRole('listbox', { name: 'Tags' })
+    await expect(list).toHaveAttribute('aria-multiselectable', 'true')
+    await expectActive(page, tags, 'API')
+    for (const [name, checked] of [
+      ['API', 'true'],
+      ['Database', 'true'],
+      ['Queue', 'false'],
+      ['Cache, No caches yet', 'false'],
+    ]) {
+      const option = page.getByRole('option', { name, exact: true })
+      await expect(option, name).toHaveAttribute('aria-checked', checked)
+      await expect(option, name).not.toHaveAttribute('aria-selected')
+    }
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('option', { name: 'Queue', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    await expect(tags).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press(' ')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.getByRole('option', { name: 'API', exact: true }).click()
+    await expect(tags).toHaveAttribute('aria-expanded', 'true')
+    await expect(tags).toBeFocused()
+    await page.keyboard.press('Alt+ArrowUp')
+    await expect(tags).toHaveAttribute('aria-expanded', 'false')
+    await expect(tags).toHaveText('Database')
+    expect(await valueOf(page, 'tags')).toEqual(['db'])
+    expect((await reported(page)).log).toEqual([
+      { id: 'tags', value: ['api', 'db', 'queue'], open: true },
+      { id: 'tags', value: ['api', 'db'], open: true },
+      { id: 'tags', value: ['db'], open: true },
+    ])
+  })
+
+  test('type-ahead joins keys typed within 1000 ms, starts afresh after, and joins Space only to a query being typed', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await open(page)
+    await freeze(page)
+    await scene(page, 'selects')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    await step.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('f')
+    await expectActive(page, step, 'Followed hop, Follow a request first')
+    await page.clock.runFor(999)
+    await page.keyboard.press('o')
+    await page.clock.runFor(999)
+    await page.keyboard.press('l')
+    await expectActive(page, step, 'Followed hop, Follow a request first')
+    await page.clock.runFor(1000)
+    await page.keyboard.press('m')
+    await expectActive(page, step, 'Method call')
+    await page.clock.runFor(1000)
+    await page.keyboard.press('t')
+    await expectActive(page, step, 'Time')
+    // Typed quickly, a Space joins the query, so it neither commits nor closes.
+    await page.clock.runFor(1000)
+    for (const key of ['m', 'e', 't', 'h', 'o', 'd', ' ', 'c']) await page.keyboard.press(key)
+    await expectActive(page, step, 'Method call')
+    await expect(step).toHaveAttribute('aria-expanded', 'true')
+    expect(await valueOf(page, 'step')).toBe('event')
+    // Once the query has lapsed, Space commits.
+    await page.clock.runFor(1000)
+    await page.keyboard.press(' ')
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    expect(await valueOf(page, 'step')).toBe('method')
+  })
+
+  test('a select keeps typed keys, Backspace and Delete from the page, but not Escape or Tab while closed', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const step = page.getByRole('combobox', { name: 'Step unit', exact: true })
+    await step.focus()
+    await page.keyboard.press('v')
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      w.keysSeen = []
+    })
+    for (const key of ['v', 'Backspace', 'Delete']) await page.keyboard.press(key)
+    await page.keyboard.press('Escape')
+    await expect(step).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Tab')
+    expect((await reported(page)).keys).toEqual(['Escape', 'Tab'])
+  })
+
+  test('inside a popover, Escape closes only the list, and a press in the list keeps the popover open', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selectInPopover')
+    await page.getByRole('button', { name: 'Options' }).click()
+    const popover = page.getByRole('dialog', { name: 'Run options' })
+    await expect(popover).toBeVisible()
+    const seed = page.getByRole('combobox', { name: 'Seed source', exact: true })
+    await seed.click()
+    await expect(seed).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(seed).toHaveAttribute('aria-expanded', 'false')
+    await expect(popover).toBeVisible()
+    await expect(seed).toBeFocused()
+    await seed.click()
+    await page.getByRole('option', { name: 'Random', exact: true }).click()
+    await expect(seed).toHaveAttribute('aria-expanded', 'false')
+    await expect(popover).toBeVisible()
+    expect(await valueOf(page, 'inner')).toBe('random')
+    // Closing the popover closes a list open inside it.
+    await seed.click()
+    await page.getByRole('button', { name: 'Options' }).click()
+    await expect(popover).toBeHidden()
+    // Hidden with the popover, the field is found by its part rather than its role.
+    await expect(page.locator('#inner [part="trigger"]')).toHaveAttribute('aria-expanded', 'false')
+    expect(await valueOf(page, 'inner')).toBe('random')
+  })
+
+  test('options set while the list is open keep its active option, a value set moves only the choice, and becoming disabled closes it', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'selects')
+    const kind = page.getByRole('combobox', { name: 'Distribution kind', exact: true })
+    await kind.focus()
+    await page.keyboard.press('Enter')
+    await expectActive(page, kind, 'Lognormal, median and p99')
+    await page.keyboard.press('ArrowUp')
+    await expectActive(page, kind, 'Normal, mean and spread')
+    await page.locator('#kind').evaluate(async (el, fixtures) => {
+      const { KINDS } = await import(fixtures)
+      const kind = /** @type {any} */ (el)
+      kind.options = [{ value: 'pareto', label: 'Pareto', group: 'Simple' }, ...KINDS]
+    }, SCENES)
+    await expect(page.getByRole('option', { name: 'Pareto', exact: true })).toBeVisible()
+    await expectActive(page, kind, 'Normal, mean and spread')
+    await expect(kind).toBeFocused()
+    // A value set from code moves the choice, not the active option, and reports nothing.
+    await page.locator('#kind').evaluate(el => {
+      const kind = /** @type {any} */ (el)
+      kind.value = 'uniform'
+    })
+    await expect(kind).toHaveText('Uniform')
+    await expectActive(page, kind, 'Normal, mean and spread')
+    await expect(
+      page.getByRole('option', { name: 'Uniform, min to max', exact: true })
+    ).toHaveAttribute('part', /\bselected\b/)
+    await page.locator('#kind').evaluate(el => el.setAttribute('disabled', ''))
+    await expect(kind).toHaveAttribute('aria-expanded', 'false')
+    await expect(kind).toHaveAttribute('aria-disabled', 'true')
+    // A value no option has is kept and shown as it is.
+    await page.locator('#kind').evaluate(el => {
+      const kind = /** @type {any} */ (el)
+      kind.removeAttribute('disabled')
+      kind.value = 'weibull'
+    })
+    await expect(kind).toHaveText('weibull')
+    expect(await valueOf(page, 'kind')).toBe('weibull')
+    expect((await reported(page)).log).toEqual([])
+  })
+
+  test("the layer writes an anchor's width for its overlay, and a long list is placed at its capped height", async ({
+    page,
+  }) => {
+    await open(page)
+    const followed = await page.evaluate(async () => {
+      const { follow } = await import('/packages/ui/src/elements/kit/layer.js')
+      const host = /** @type {HTMLElement} */ (document.getElementById('host'))
+      const anchor = document.createElement('button')
+      anchor.textContent = 'An anchor with some width'
+      const surface = document.createElement('div')
+      surface.popover = 'manual'
+      surface.textContent = 'Overlay'
+      host.replaceChildren(anchor, surface)
+      surface.showPopover()
+      /** @type {string[]} */
+      const writes = []
+      const sheet = /** @type {CSSStyleSheet} */ (
+        /** @type {unknown} */ ({ replaceSync: (/** @type {string} */ text) => writes.push(text) })
+      )
+      const stop = follow(surface, anchor, { side: 'bottom' }, sheet, () => {})
+      stop()
+      return { writes, width: anchor.getBoundingClientRect().width }
+    })
+    expect(followed.writes).toHaveLength(2)
+    for (const write of followed.writes)
+      expect(write).toContain(`--st-overlay-anchor-width: ${followed.width}px`)
+
+    await scene(page, 'longSelect')
+    const long = page.getByRole('combobox', { name: 'Component', exact: true })
+    await long.click()
+    const list = page.getByRole('listbox', { name: 'Component' })
+    await expect(list).toBeVisible()
+    const placed = await page.evaluate(() => {
+      const select = /** @type {Element} */ (document.getElementById('long'))
+      const root = /** @type {ShadowRoot} */ (select.shadowRoot)
+      const trigger = /** @type {Element} */ (root.querySelector('[role="combobox"]'))
+      const listbox = /** @type {HTMLElement} */ (root.querySelector('[role="listbox"]'))
+      const row = /** @type {Element} */ (root.querySelector('[role="option"]'))
+      const t = trigger.getBoundingClientRect()
+      const l = listbox.getBoundingClientRect()
+      return {
+        roomAbove: t.top,
+        roomBelow: document.documentElement.clientHeight - t.bottom,
+        below: l.top >= t.bottom,
+        rows: l.height / row.getBoundingClientRect().height,
+        scrolls: listbox.scrollHeight > listbox.clientHeight,
+      }
+    })
+    // Laid out so that the full list would flip above; the capped one fits below.
+    expect(placed.roomAbove).toBeGreaterThan(placed.roomBelow)
+    expect(placed).toMatchObject({ below: true, scrolls: true })
+    expect(placed.rows).toBeGreaterThan(10.4)
+    expect(placed.rows).toBeLessThan(11)
+  })
+
+  for (const theme of THEMES)
+    test(`selects pass axe, closed and open, in the ${theme.name} theme`, async ({ page }) => {
+      await open(page, theme)
+      await scene(page, 'selects')
+      expect(await seriousViolations(page), 'closed').toEqual([])
+      for (const name of ['Distribution kind', 'Tags']) {
+        const select = page.getByRole('combobox', { name, exact: true })
+        await select.focus()
+        await page.keyboard.press('Enter')
+        await expect(select).toHaveAttribute('aria-expanded', 'true')
+        expect(await seriousViolations(page), `${name} open`).toEqual([])
+        await page.keyboard.press('Escape')
+      }
+    })
+
+  for (const theme of THEMES) {
+    test(
+      `closed selects match their visual snapshot in the ${theme.name} theme`,
+      { tag: '@visual' },
+      async ({ page }) => {
+        await open(page, theme)
+        await scene(page, 'selects')
+        await page.mouse.move(BLANK.x, BLANK.y)
+        await expect(page.locator('#selects')).toHaveScreenshot(`selects-${theme.name}.png`)
+      }
+    )
+
+    test(
+      `an open select matches its visual snapshot in the ${theme.name} theme`,
+      { tag: '@visual' },
+      async ({ page }) => {
+        await open(page, theme)
+        await scene(page, 'selects')
+        await page.mouse.move(BLANK.x, BLANK.y)
+        const kind = page.getByRole('combobox', { name: 'Distribution kind', exact: true })
+        await kind.focus()
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('ArrowUp')
+        const list = page.getByRole('listbox', { name: 'Distribution kind' })
+        await expect(list).toBeVisible()
+        await expect(page).toHaveScreenshot(`select-open-${theme.name}.png`, {
+          clip: await region(kind, list),
+        })
+      }
+    )
+
+    test(
+      `an open multiple select matches its visual snapshot in the ${theme.name} theme`,
+      { tag: '@visual' },
+      async ({ page }) => {
+        await open(page, theme)
+        await scene(page, 'selects')
+        await page.mouse.move(BLANK.x, BLANK.y)
+        const tags = page.getByRole('combobox', { name: 'Tags', exact: true })
+        await tags.focus()
+        await page.keyboard.press('Enter')
+        const list = page.getByRole('listbox', { name: 'Tags' })
+        await expect(list).toBeVisible()
+        await expect(page).toHaveScreenshot(`select-multiple-${theme.name}.png`, {
+          clip: await region(tags, list),
+        })
+      }
+    )
+  }
 })
