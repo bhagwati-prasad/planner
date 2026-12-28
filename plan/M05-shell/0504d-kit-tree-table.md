@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0514](../M05-shell/0514-icons.md), [0515](../M05-shell/0515-kit-select.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0514](../M05-shell/0514-icons.md), [0515b](../M05-shell/0515b-kit-select.md) |
 
 ## Read first
 
@@ -12,7 +12,7 @@
 
 ## Goal
 
-The data views, which share one machinery. `kit/rows.js` is a pure row model: a tree flattened to its visible rows, each with its level, set size and position, and windowing over fixed-height rows. `strata-tree` serves the project tree and the outline view. It takes arrow keys, expand and collapse, and type-ahead (0515's matcher); it carries a stratum swatch per system and `aria-level`, `aria-setsize`, `aria-posinset` and `aria-expanded`. `strata-table` has 32 and 28 px rows, a sticky header, right-aligned tabular numbers and no zebra stripes, with its columns and rows set as properties. Both virtualise above 200 rows (eng §11). Split from 0504 by the human.
+The data views, which share one machinery. `kit/rows.js` is a pure row model: a tree flattened to its visible rows, each with its level, set size and position, and windowing over fixed-height rows. `strata-tree` serves the project tree and the outline view. It takes arrow keys, expand and collapse, and type-ahead (0515b's matcher); it carries a stratum swatch per system and `aria-level`, `aria-setsize`, `aria-posinset` and `aria-expanded`. `strata-table` has 32 and 28 px rows, a sticky header, right-aligned tabular numbers and no zebra stripes, with its columns and rows set as properties. Both virtualise above 200 rows (eng §11). Split from 0504 by the human.
 
 ## Before it starts
 

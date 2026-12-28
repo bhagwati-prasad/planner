@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504a](../M05-shell/0504a-kit-overlays.md), [0515](../M05-shell/0515-kit-select.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0503](../M05-shell/0503-kit-controls.md), [0504a](../M05-shell/0504a-kit-overlays.md), [0515b](../M05-shell/0515b-kit-select.md), [0515c](../M05-shell/0515c-kit-unit-dropdown.md) |
 
 ## Read first
 
@@ -10,7 +10,7 @@
 
 ## Goal
 
-`strata-distribution-input`: collapsed, a sentence and a 64 x 16 px curve; expanded, in 0504's popover, a kind selector (0515's select), parameter fields with units (0503's unit input) and a 240 x 80 px density plot with p50, p95 and p99 markers. A constant value collapses to a plain unit input. Split from 0503 by the human, because its expanded form needs 0504's popover.
+`strata-distribution-input`: collapsed, a sentence and a 64 x 16 px curve; expanded, in 0504's popover, a kind selector (0515b's select), parameter fields with units (0503's unit input) and a 240 x 80 px density plot with p50, p95 and p99 markers. A constant value collapses to a plain unit input. Split from 0503 by the human, because its expanded form needs 0504's popover.
 
 ## Tests to write first
 

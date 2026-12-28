@@ -26,7 +26,7 @@ Research for this ADR probed Chromium under the harness's strict CSP. Firefox 14
 - **z-index does nothing in the top layer.** The latest shown overlay is on top.
 - **`popover="auto"` is unsafe for the kit.** Showing or clicking another popover, a toast or tooltip included, closes it.
 - **`showModal()` makes everything outside the dialog inert,** top-layer popovers included. A popover inside the dialog's tree stays live.
-- **IDREFs do not cross shadow roots,** and neither Playwright 1.56.1 nor axe 4.14.1 reads ARIA element reflection. `aria-describedby` within one tree works in all three engines, in Playwright and in axe.
+- **IDREFs do not cross shadow roots,** and neither Playwright 1.56.1 nor axe 4.14.1 reads ARIA element reflection (axe does: see the amendment below). `aria-describedby` within one tree works in all three engines, in Playwright and in axe.
 - **CSS anchor positioning won't do.** Firefox 142 lacks it, and it does not resolve across shadow trees.
 - **A document listener cannot see scrolls inside shadow roots,** and moving an element to a body-level host loses its focus, its event path and its StrataElement state.
 
@@ -99,3 +99,9 @@ Chosen option: 1, as the table gives it, decided by the human on 2026-12-26. The
 - Good, because §3's table applies as written, and toasts stay live over a dialog by construction.
 - Bad, because escaping clipping means moving overlays to the host. That loses focus and the event path, restarts the StrataElement lifecycle, drops the owner's styles, and breaks every IDREF, so descriptions would need copied text.
 - Bad, because `moveBefore`, which keeps state across a move, is missing in Firefox 142 and WebKit, and nested overlays still need open-order z-indices above their parent's.
+
+## Amendments
+
+- 2026-12-27, [ADR 0031](0031-select-combobox-unit-dropdown-and-icon-button.md):
+  - axe 4.14.1 does read ARIA element reflection: its `getIdrefsValue` tries the reflected property, then ElementInternals. Playwright 1.56.1 still reads neither, so the rule that every relation stays in one shadow root stands.
+  - An icon button's own tooltip shows its label and shortcut and describes nothing (`type="label"`). The label is the button's name, and its description carries the shortcut, or the reason and the shortcut when it is disabled. Every other tooltip stays its anchor's description.

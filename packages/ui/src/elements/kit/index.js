@@ -4,7 +4,7 @@
  * element that works on its own: <strata-button>, <strata-input>, <strata-unit-input>,
  * <strata-checkbox>, <strata-switch>, <strata-segmented> and <strata-slider>, and its overlays
  * (task 0504a, ADR 0029): <strata-popover> and <strata-tooltip>; and <strata-dialog>, <strata-tabs>
- * and <strata-badge> (task 0504b, ADR 0030); and <strata-icon> with the interface sprite (task 0514).
+ * and <strata-badge> (task 0504b, ADR 0030); <strata-icon> with the interface sprite (task 0514); and <strata-icon-button> (task 0515a, ADR 0031).
  */
 export { KitControl, CONTROL_CSS } from './control.js'
 export { StrataButton } from './button.js'
@@ -22,3 +22,4 @@ export * from './tabs.js'
 export * from './dialog.js'
 export * from './icon.js'
 export { ICONS } from './icons.js'
+export * from './icon-button.js'

@@ -2,7 +2,7 @@
 
 | Milestone | Release | Status | Depends on |
 | --- | --- | --- | --- |
-| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0504a](../M05-shell/0504a-kit-overlays.md), [0504b](../M05-shell/0504b-kit-dialog-tabs.md), [0514](../M05-shell/0514-icons.md), [0515](../M05-shell/0515-kit-select.md) |
+| [M05 Shell](../ROADMAP.md#m05-shell) | R0 | todo | [0504a](../M05-shell/0504a-kit-overlays.md), [0504b](../M05-shell/0504b-kit-dialog-tabs.md), [0514](../M05-shell/0514-icons.md), [0515a](../M05-shell/0515a-kit-icon-button.md), [0515b](../M05-shell/0515b-kit-select.md) |
 
 ## Read first
 
@@ -12,7 +12,7 @@
 
 ## Goal
 
-The remaining overlays, on 0504a's layer. `strata-menu` comes as a dropdown, a menu button on a `strata-button`, and as a context menu, at the pointer or the focused element. It has 28 px items with an icon, a label and a shortcut, checkable items, and disabled items that give their reason through 0504a's tooltip; destructive items come last, after a separator. `strata-toast` and its region show info, success, warning and error toasts with 0514's status icons and words, at the bottom right, 360 px wide, three at most. They close after 5 s, except errors, hold while hovered or focused, carry Undo after destructive actions, and are announced. They reuse 0515's type-ahead matcher and 0504b's roving helper. Split from 0504 by the human.
+The remaining overlays, on 0504a's layer. `strata-menu` comes as a dropdown, a menu button on a `strata-button`, and as a context menu, at the pointer or the focused element. It has 28 px items with an icon, a label and a shortcut, checkable items, and disabled items that give their reason through 0504a's tooltip; destructive items come last, after a separator. `strata-toast` and its region show info, success, warning and error toasts with 0514's status icons and words, at the bottom right, 360 px wide, three at most. They close after 5 s, except errors, hold while hovered or focused, carry Undo after destructive actions, and are announced. They reuse 0515b's type-ahead matcher and 0504b's roving helper. Split from 0504 by the human.
 
 ## Before it starts
 

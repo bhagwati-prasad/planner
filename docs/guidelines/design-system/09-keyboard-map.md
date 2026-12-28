@@ -39,7 +39,7 @@ Mod means Cmd on macOS and Ctrl elsewhere. The full list opens with Mod+/.
 | Open as system | Mod+Alt+O |
 | Save to file | Mod+S |
 
-Shortcuts never override browser-reserved keys that cannot be reliably intercepted, such as F11 and Mod+W. Canvas and run shortcuts don't fire while typing in a field.
+Shortcuts never override browser-reserved keys that cannot be reliably intercepted, such as F11 and Mod+W. Canvas and run shortcuts don't fire while typing in a field. A focused select takes printable keys for type-ahead, and Backspace and Delete, but Escape on a closed select still reaches the canvas ([ADR 0031](../../adr/0031-select-combobox-unit-dropdown-and-icon-button.md)).
 
 ---
 Part of the [Strata UI/UX Design System](README.md).
