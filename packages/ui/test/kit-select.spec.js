@@ -3,7 +3,8 @@
 // is named by its label, which its own tooltip shows with the shortcut; its description is the
 // shortcut, or the reason and the shortcut when it is disabled; and a toggle reports `aria-pressed`.
 // 0515b: a select is the APG select-only combobox on the shared listbox, with focus kept on it,
-// type-ahead, and nothing committed by accident. Tooltip and type-ahead timing run on Playwright's
+// type-ahead, and nothing committed by accident. 0515c: a unit input's unit is a dropdown on the
+// same listbox, which re-expresses the stored value and never changes it. Tooltip and type-ahead timing run on Playwright's
 // clock.
 import { test, expect } from '../../../tools/testing/playwright.js'
 import { seriousViolations } from '../../../tools/testing/axe.js'
@@ -19,7 +20,7 @@ test.afterEach(noErrors)
 /**
  * Shows one of kit-select-fixtures.js's scenes in the harness's host.
  * @param {import('@playwright/test').Page} page
- * @param {'iconButtons'|'iconButtonCases'|'triggersAndLabels'|'selects'|'selectInPopover'|'longSelect'} name
+ * @param {'iconButtons'|'iconButtonCases'|'triggersAndLabels'|'selects'|'selectInPopover'|'longSelect'|'unitInputs'} name
  */
 async function scene(page, name) {
   await page.evaluate(async ({ scenes, name }) => (await import(scenes))[name](), {
@@ -1347,4 +1348,232 @@ test.describe('strata-select', () => {
       }
     )
   }
+})
+
+/** What a unit scene has reported. @param {import('@playwright/test').Page} page */
+const unitReports = page =>
+  page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    return { units: w.units, values: w.values }
+  })
+
+/** A unit input's value and unit. @param {import('@playwright/test').Page} page @param {string} id */
+const fieldOf = (page, id) =>
+  page.locator(`#${id}`).evaluate(el => [/** @type {any} */ (el).value, el.getAttribute('unit')])
+
+test.describe('the unit dropdown', () => {
+  test('stepping a field shown in a coarser unit moves whole display units in canonical units, and a small value never shows as 0', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    await page.locator('#timeout').evaluate(el => el.setAttribute('unit', 'min'))
+    const timeout = page.getByRole('textbox', { name: 'Timeout' })
+    await expect(timeout).toHaveValue('0.033333')
+    await timeout.focus()
+    await page.keyboard.press('ArrowUp')
+    expect(await fieldOf(page, 'timeout')).toEqual([62_000, 'min'])
+    await page.keyboard.press('ArrowDown')
+    expect(await fieldOf(page, 'timeout')).toEqual([2000, 'min'])
+    // 1 ms in hours keeps three significant digits rather than rounding to 0.
+    await page.locator('#timeout').evaluate(el => {
+      el.setAttribute('unit', 'h')
+      const field = /** @type {any} */ (el)
+      field.value = 1
+    })
+    await expect(timeout).toHaveValue('0.000000278')
+  })
+
+  test('choosing another unit in a millisecond unit input\u2019s dropdown keeps the stored value in milliseconds', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    const timeout = page.getByRole('textbox', { name: 'Timeout' })
+    await expect(timeout).toHaveValue('2,000')
+    const unit = page.getByRole('combobox', { name: 'Timeout unit', exact: true })
+    await expect(unit).toHaveText('ms')
+    await unit.focus()
+    await page.keyboard.press('Enter')
+    // Each unit shows the value in that unit.
+    await expect(page.getByRole('option', { name: 's, 2', exact: true })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'min, 0.033333', exact: true })).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(unit).toHaveAttribute('aria-expanded', 'false')
+    await expect(timeout).toHaveValue('2')
+    await expect(unit).toHaveText('s')
+    expect(await fieldOf(page, 'timeout')).toEqual([2000, 's'])
+    expect(await unitReports(page)).toEqual({ units: [['Timeout', 's']], values: [] })
+    // A bare number typed next is read in the new unit.
+    await timeout.fill('3')
+    await page.keyboard.press('Enter')
+    expect(await fieldOf(page, 'timeout')).toEqual([3000, 's'])
+    expect(await unitReports(page)).toEqual({
+      units: [['Timeout', 's']],
+      values: [['Timeout', 3000]],
+    })
+  })
+
+  test('the unit is the field\u2019s second tab stop, fully keyboard-operable with type-ahead, with one ring at a time', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    const timeout = page.getByRole('textbox', { name: 'Timeout' })
+    const unit = page.getByRole('combobox', { name: 'Timeout unit', exact: true })
+    await timeout.focus()
+    await page.keyboard.press('Tab')
+    await expect(unit).toBeFocused()
+    await expect(unit).toHaveAttribute('aria-haspopup', 'listbox')
+    /** Which of the field and its unit draw a focus ring. */
+    const rings = () =>
+      page.locator('#timeout').evaluate(el => {
+        const root = /** @type {ShadowRoot} */ (el.shadowRoot)
+        const style = (/** @type {string} */ s) =>
+          getComputedStyle(/** @type {Element} */ (root.querySelector(s))).outlineStyle
+        return { field: style('.field'), unit: style('[part="unit-trigger"]') }
+      })
+    expect(await rings()).toEqual({ field: 'none', unit: 'solid' })
+    await page.keyboard.press('Shift+Tab')
+    await expect(timeout).toBeFocused()
+    expect(await rings()).toEqual({ field: 'solid', unit: 'none' })
+    // Type-ahead on the closed unit opens the list and cycles the units starting with "m".
+    await unit.focus()
+    await page.keyboard.press('m')
+    await expect(unit).toHaveAttribute('aria-expanded', 'true')
+    await expectActive(page, unit, 'min, 0.033333')
+    await page.keyboard.press('m')
+    await expectActive(page, unit, 'ms, 2,000')
+    await page.keyboard.press('Escape')
+    await expect(unit).toHaveAttribute('aria-expanded', 'false')
+    await expect(unit).toBeFocused()
+    expect(await fieldOf(page, 'timeout')).toEqual([2000, 'ms'])
+
+    // An edit not yet committed commits in the old unit when focus moves to the unit.
+    await timeout.fill('3')
+    await page.keyboard.press('Tab')
+    expect(await fieldOf(page, 'timeout')).toEqual([3, 'ms'])
+    // Refused text and its message stay when the unit changes.
+    await timeout.fill('soon')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(timeout).toHaveValue('soon')
+    await expect(timeout).toHaveAttribute('aria-invalid', 'true')
+    expect(await fieldOf(page, 'timeout')).toEqual([3, 's'])
+
+    // A rate's units carry its noun; a field limited by `units` offers those.
+    const rate = page.getByRole('combobox', { name: 'Arrivals unit', exact: true })
+    await rate.focus()
+    await page.keyboard.press('Enter')
+    for (const name of ['req/s, 850', 'req/min, 51,000', 'req/h, 3,060,000'])
+      await expect(page.getByRole('option', { name, exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    const windowUnit = page.getByRole('combobox', { name: 'Window unit', exact: true })
+    await windowUnit.focus()
+    await page.keyboard.press('Enter')
+    await expect(
+      page.getByRole('listbox', { name: 'Window unit' }).getByRole('option')
+    ).toHaveCount(2)
+    await page.keyboard.press('Escape')
+
+    // No alternatives, disabled, or the slider's exact field: the unit is plain text.
+    for (const label of ['Share', 'Latency', 'Delay'])
+      await expect(page.getByRole('combobox', { name: `${label} unit`, exact: true })).toHaveCount(
+        0
+      )
+    await expect(page.locator('#latency').getByText('ms', { exact: true })).toBeVisible()
+    expect((await unitReports(page)).units).toEqual([['Timeout', 's']])
+  })
+
+  test('stepping in a unit whose factor is not a whole number adds exactly one, and a long value keeps every digit', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    await page.locator('#rate').evaluate(el => el.setAttribute('unit', 'req/h'))
+    const arrivals = page.getByRole('textbox', { name: 'Arrivals' })
+    await expect(arrivals).toHaveValue('3,060,000')
+    await arrivals.focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(arrivals).toHaveValue('3,060,001')
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect(arrivals).toHaveValue('3,060,011')
+    await page.locator('#payload').evaluate(el => {
+      el.setAttribute('unit', 'B')
+      const field = /** @type {any} */ (el)
+      field.value = 1_234_567_890_123
+    })
+    await page.getByRole('textbox', { name: 'Payload' }).focus()
+    await page.keyboard.press('ArrowUp')
+    expect(await fieldOf(page, 'payload')).toEqual([1_234_567_890_124, 'B'])
+  })
+
+  test('a unit that stops being a dropdown while it has focus hands focus to the number', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    const timeout = page.getByRole('textbox', { name: 'Timeout' })
+    const unit = page.getByRole('combobox', { name: 'Timeout unit', exact: true })
+    await unit.focus()
+    await page.locator('#timeout').evaluate(el => el.setAttribute('disabled', ''))
+    await expect(timeout).toBeFocused()
+    await page.locator('#timeout').evaluate(el => el.removeAttribute('disabled'))
+    await unit.focus()
+    await page.keyboard.press('Enter')
+    await expect(unit).toHaveAttribute('aria-expanded', 'true')
+    await page.locator('#timeout').evaluate(el => el.setAttribute('units', ''))
+    await expect(timeout).toBeFocused()
+    await expect(page.getByRole('listbox', { name: 'Timeout unit' })).toHaveCount(0)
+  })
+
+  test('a unit input with no unit leaves no room for one', async ({ page }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    const display = await page.evaluate(async () => {
+      const { make } = await import('/packages/ui/test/kit-fixtures.js')
+      const field = make('strata-unit-input', { label: 'Retries', value: '5' })
+      document.getElementById('units')?.append(field)
+      const trigger = /** @type {Element} */ (
+        field.shadowRoot?.querySelector('[part="unit-trigger"]')
+      )
+      return getComputedStyle(trigger).display
+    })
+    expect(display).toBe('none')
+  })
+
+  for (const theme of THEMES)
+    test(`unit inputs pass axe, closed and open, in the ${theme.name} theme`, async ({ page }) => {
+      await open(page, theme)
+      await scene(page, 'unitInputs')
+      expect(await seriousViolations(page), 'closed').toEqual([])
+      const unit = page.getByRole('combobox', { name: 'Timeout unit', exact: true })
+      await unit.focus()
+      await page.keyboard.press('Enter')
+      await expect(unit).toHaveAttribute('aria-expanded', 'true')
+      expect(await seriousViolations(page), 'open').toEqual([])
+    })
+
+  for (const theme of THEMES)
+    test(
+      `an open unit list matches its visual snapshot in the ${theme.name} theme`,
+      { tag: '@visual' },
+      async ({ page }) => {
+        await open(page, theme)
+        await scene(page, 'unitInputs')
+        await page.mouse.move(BLANK.x, BLANK.y)
+        const unit = page.getByRole('combobox', { name: 'Timeout unit', exact: true })
+        await unit.focus()
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('ArrowDown')
+        const list = page.getByRole('listbox', { name: 'Timeout unit' })
+        await expect(list).toBeVisible()
+        await expect(page).toHaveScreenshot(`unit-list-${theme.name}.png`, {
+          clip: await region(page.locator('#timeout'), list),
+        })
+      }
+    )
 })

@@ -12,6 +12,7 @@ const SCENE_CSS = `
 .selects strata-select { width: 200px; }
 .low { margin-top: 360px; padding-inline: 16px; }
 .low strata-select { width: 200px; }
+.units { display: grid; grid-template-columns: repeat(3, 200px); gap: 16px; padding: 16px; align-items: start; }
 #after { display: block; margin: 400px 16px 0; }
 #host button { min-width: 32px; min-height: 28px; padding: 0 var(--st-space-4); border: var(--st-stroke-control) solid var(--st-color-border-control); border-radius: var(--st-radius-sm); background: var(--st-color-bg-surface); color: var(--st-color-text-primary); font: var(--st-type-label); }
 `
@@ -326,4 +327,65 @@ export function customSelect(options, attrs = {}) {
   w.keysSeen = []
   if (!w.customKeys) document.addEventListener('keydown', event => w.keysSeen.push(event.key))
   w.customKeys = true
+}
+
+/**
+ * Unit inputs, in tab order: a duration and a size with dropdowns, a rate in its own noun, a percent
+ * with no alternatives, a disabled duration, one limited by a `units` attribute, and a slider whose
+ * exact field offers none. `window.units` records each `strata:unit-changed` and
+ * `window.values` each `strata:value-changed`, by the field's label.
+ */
+export function unitInputs() {
+  /** @param {Record<string, string>} attrs */
+  const field = attrs => make('strata-unit-input', attrs)
+  show(
+    make(
+      'div',
+      { class: 'units', id: 'units' },
+      field({ id: 'timeout', label: 'Timeout', quantity: 'duration', unit: 'ms', value: '2000' }),
+      field({ id: 'payload', label: 'Payload', quantity: 'size', unit: 'KB', value: '512000' }),
+      field({ id: 'rate', label: 'Arrivals', quantity: 'rate', unit: 'req/s', value: '850' }),
+      field({ id: 'share', label: 'Share', quantity: 'percent', unit: '%', value: '0.57' }),
+      field({
+        id: 'latency',
+        label: 'Latency',
+        quantity: 'duration',
+        unit: 'ms',
+        value: '40',
+        disabled: '',
+        reason: 'Rolled up from inside the system',
+      }),
+      field({
+        id: 'window',
+        label: 'Window',
+        quantity: 'duration',
+        unit: 's',
+        value: '60000',
+        units: 's min',
+      }),
+      make('strata-slider', {
+        id: 'slider',
+        label: 'Delay',
+        quantity: 'duration',
+        unit: 'ms',
+        min: '0',
+        max: '5000',
+        value: '2000',
+      })
+    )
+  )
+  const w = /** @type {any} */ (window)
+  w.units = []
+  w.values = []
+  if (!w.unitsRecorded) {
+    document.addEventListener('strata:unit-changed', event => {
+      const target = /** @type {Element} */ (event.target)
+      w.units.push([target.getAttribute('label'), /** @type {CustomEvent} */ (event).detail.unit])
+    })
+    document.addEventListener('strata:value-changed', event => {
+      const target = /** @type {Element} */ (event.target)
+      w.values.push([target.getAttribute('label'), /** @type {CustomEvent} */ (event).detail.value])
+    })
+  }
+  w.unitsRecorded = true
 }

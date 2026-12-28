@@ -176,7 +176,8 @@ export class StrataSlider extends KitControl {
     const exact = this.#exact
     /** @type {Record<string, string|null>} */
     const attrs = quantity
-      ? { quantity, unit: this.getAttribute('unit') }
+      ? // The slider sets the value, so its exact field shows one unit and offers no others.
+        { quantity, unit: this.getAttribute('unit'), units: '' }
       : { type: 'number', step: String(this.step) }
     Object.assign(attrs, {
       label: this.getAttribute('label') ?? '',

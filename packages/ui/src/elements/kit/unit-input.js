@@ -4,41 +4,76 @@
  * inside the field. Its `value` is canonical, such as milliseconds for a duration, and it shows
  * that value in its own `unit` with digit grouping: typing `2s` into a millisecond field shows
  * `2,000` and stores 2000. A bare number is in the field's unit; Up and Down step by one of it,
- * Shift by ten. What it cannot read is refused with a message, and the value stays. Choosing
- * another unit from a dropdown is task 0515.
+ * Shift by ten, in canonical units, so 2,000 ms shown in minutes, plus one, is 62,000 ms. What it
+ * cannot read is refused with a message, and the value stays. Numbers keep three significant
+ * digits, so a value that is not zero never shows as 0.
+ *
+ * When its quantity has other units (kit/units.js), its unit is a dropdown, the field's second tab
+ * stop, named "Timeout unit" for a Timeout field, with the select's keys (kit/picker.js). Choosing
+ * a unit re-expresses the value: 2,000 ms becomes 2 beside s and still stores 2000. It sets
+ * `unit` and fires `strata:unit-changed` with `{ unit }`, which owners keep as view state; it never
+ * fires `strata:value-changed`. A `units` attribute names the units offered, and `units=""` none.
+ * A disabled field shows its unit as plain text (ADR 0031).
  *
  *   <strata-unit-input label="Timeout" quantity="duration" unit="ms" value="2000"></strata-unit-input>
  */
-import { parseQuantity } from '../../../../facade/src/index.js'
+import { parseQuantity, formatQuantity } from '../../../../facade/src/index.js'
 import { define } from '../base.js'
 import { KitControl } from './control.js'
-import { FIELD_CSS, FIELD_TEMPLATE } from './input.js'
+import { FIELD_CSS } from './input.js'
+import { LISTBOX_CSS } from './listbox.js'
+import { Picker } from './picker.js'
+import { unitFactor, unitsFor } from './units.js'
+import './icon.js'
 
-/** A number as people write it, with digit grouping: 2000 is "2,000". */
-export const NUMBER = new Intl.NumberFormat('en', { maximumFractionDigits: 6 })
+export { unitFactor } from './units.js'
+
+/**
+ * A number as people write it, with digit grouping, and at least three significant digits so a
+ * value that is not zero never shows as 0: 2000 is "2,000", and 1 ms in hours "0.000000278".
+ */
+export const NUMBER = new Intl.NumberFormat(
+  'en',
+  // roundingPriority, in every engine CI runs, is newer than TypeScript's library.
+  /** @type {Intl.NumberFormatOptions} */ (
+    /** @type {unknown} */ ({
+      maximumFractionDigits: 6,
+      maximumSignificantDigits: 3,
+      roundingPriority: 'morePrecision',
+    })
+  )
+)
+
+const UNIT_CSS = `${FIELD_CSS}
+.unit-trigger { display: flex; align-items: center; flex: none; gap: var(--st-space-1); }
+.unit-trigger:not([role]):has(> .unit:empty) { display: none; }
+.unit-trigger[role="combobox"] { height: var(--st-control-compact); padding: 0 var(--st-space-1) 0 var(--st-space-2); border-radius: var(--st-radius-sm); cursor: default; user-select: none; }
+.unit-trigger[role="combobox"] .unit, .unit-chevron { color: var(--st-color-text-secondary); }
+.unit-trigger[role="combobox"]:hover :is(.unit, .unit-chevron) { color: var(--st-color-text-primary); }
+.field:has([role="combobox"]) { padding-inline-end: var(--st-space-1); }
+.field:focus-within { outline: none; }
+.field:has(input:focus-visible) { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: var(--st-space-1); }
+.unit-trigger:focus-visible { outline: var(--st-stroke-focus) solid var(--st-color-focus); outline-offset: calc(-1 * var(--st-stroke-focus)); }
+@media (forced-colors: active) { .field:has(input:focus-visible), .unit-trigger:focus-visible { outline-color: Highlight; } }
+${LISTBOX_CSS}`
+
+/** The field's markup: the input, its unit, which is a dropdown when there are others, and its message. */
+const UNIT_TEMPLATE = document.createElement('template')
+UNIT_TEMPLATE.innerHTML =
+  '<div class="content" part="content"><div class="field" part="field"><input part="input" aria-describedby="unit message"><div class="unit-trigger" part="unit-trigger"><span class="unit" id="unit" part="unit"></span><strata-icon class="unit-chevron" name="chevron-down" hidden></strata-icon></div></div><p class="message" id="message" part="message" aria-live="polite"></p></div>'
 
 /** A bare number, possibly with digit grouping, such as "2,000" or "-0.5". */
 const BARE = /^[-+]?(\d{1,3}(,\d{3})+|\d*)(\.\d+)?$/
 
 /**
- * How many canonical units one of a unit is, read by the facade's own parser: 1 for ms and 1000
- * for s in a duration, 1000 for KB in a size, 0.01 for % in a percent. 1 when there is no unit.
- * @param {string|null} quantity @param {string|null} unit
- * @returns {number}
- * @example unitFactor('duration', 's') // 1000
+ * A number without binary floating-point noise, such as 14 for 14.000000000000002, keeping 15
+ * significant digits, so a 13-digit size or a step of 1/3600 in a rate is kept.
  */
-export function unitFactor(quantity, unit) {
-  if (!quantity || !unit) return 1
-  const one = parseQuantity(quantity, `1 ${unit}`)
-  return one.ok && typeof one.value === 'number' && one.value > 0 ? one.value : 1
-}
-
-/** A number without binary floating-point noise, such as 14 for 14.000000000000002. */
-const clean = (/** @type {number} */ n) => Number(n.toPrecision(12))
+const clean = (/** @type {number} */ n) => Number(n.toPrecision(15))
 
 export class StrataUnitInput extends KitControl {
-  static css = FIELD_CSS
-  static template = FIELD_TEMPLATE
+  static css = UNIT_CSS
+  static template = UNIT_TEMPLATE
   static observedAttributes = [
     'disabled',
     'reason',
@@ -46,6 +81,7 @@ export class StrataUnitInput extends KitControl {
     'label',
     'quantity',
     'unit',
+    'units',
     'value',
     'min',
     'max',
@@ -58,6 +94,8 @@ export class StrataUnitInput extends KitControl {
   #value = 0
   /** @type {string} what was typed and could not be read, or '' */
   #refused = ''
+  /** @type {Picker|null} the unit's dropdown */
+  #picker = null
 
   constructor() {
     super()
@@ -96,6 +134,16 @@ export class StrataUnitInput extends KitControl {
       'Shift+ArrowUp': step(10),
       'Shift+ArrowDown': step(-10),
     })
+    this.#picker ??= new Picker({
+      control: this,
+      trigger: this.#trigger,
+      options: () => this.#unitOptions(),
+      chosen: () => Math.max(0, this.#units.indexOf(this.#unit)),
+      choose: index => this.#chooseUnit(index),
+      enabled: () => this.#pickable,
+      align: 'end',
+    })
+    this.#picker.wire()
     return []
   }
 
@@ -110,6 +158,7 @@ export class StrataUnitInput extends KitControl {
     this.content.classList.add('numeric')
     const unit = /** @type {HTMLElement} */ (this.content.querySelector('.unit'))
     unit.textContent = this.#unit
+    this.#showUnits()
     const message = /** @type {HTMLElement} */ (this.content.querySelector('.message'))
     message.textContent = this.#refused
       ? `"${this.#refused}" is not a ${this.getAttribute('quantity') ?? 'number'}`
@@ -129,6 +178,81 @@ export class StrataUnitInput extends KitControl {
 
   get #unit() {
     return this.getAttribute('unit') ?? ''
+  }
+
+  /** The unit's wrapper, which is a combobox when there are other units. */
+  get #trigger() {
+    return /** @type {HTMLElement} */ (this.content.querySelector('.unit-trigger'))
+  }
+
+  /** The units offered, smallest first, the field's own among them. */
+  get #units() {
+    return unitsFor(this.getAttribute('quantity'), this.#unit, this.getAttribute('units'))
+  }
+
+  /** Whether the unit is a dropdown: there are other units, and the field is not disabled. */
+  get #pickable() {
+    return !this.disabled && this.#units.length > 1
+  }
+
+  /** Each unit as an option, with the value in that unit as its description. */
+  #unitOptions() {
+    const quantity = this.getAttribute('quantity')
+    return this.#units.map(unit => ({
+      value: unit,
+      label: unit,
+      description: NUMBER.format(this.value / unitFactor(quantity, unit)),
+    }))
+  }
+
+  /** Makes the unit a combobox when there are other units, and plain text otherwise. */
+  #showUnits() {
+    const picker = this.#picker
+    const trigger = this.#trigger
+    const chevron = /** @type {HTMLElement} */ (trigger.querySelector('.unit-chevron'))
+    if (!picker) return
+    const name = `${this.getAttribute('label') ?? ''} unit`
+    const pickable = this.#pickable
+    chevron.hidden = !pickable
+    if (!pickable) {
+      // A unit with focus that stops being a dropdown hands focus to the number, its one stop.
+      if (this.shadowRoot?.activeElement === trigger) this.#input.focus({ preventScroll: true })
+      picker.hide()
+      for (const attr of [
+        'role',
+        'tabindex',
+        'aria-label',
+        'aria-haspopup',
+        'aria-controls',
+        'aria-expanded',
+      ])
+        trigger.removeAttribute(attr)
+      return
+    }
+    trigger.setAttribute('role', 'combobox')
+    trigger.tabIndex = 0
+    trigger.setAttribute('aria-label', name)
+    trigger.setAttribute('aria-haspopup', 'listbox')
+    trigger.setAttribute('aria-controls', 'listbox')
+    trigger.setAttribute('aria-expanded', String(picker.open))
+    picker.list.label = name
+    picker.list.options = this.#unitOptions()
+    picker.list.selected = [this.#unit]
+  }
+
+  /**
+   * Shows the value in another unit: the stored value stays, and owners hear of the unit, as view
+   * state, never as a change of value.
+   * @param {number} index
+   */
+  #chooseUnit(index) {
+    const unit = this.#units[index]
+    this.#picker?.hide()
+    if (!unit || unit === this.#unit) return
+    this.setAttribute('unit', unit)
+    this.dispatchEvent(
+      new CustomEvent('strata:unit-changed', { bubbles: true, composed: true, detail: { unit } })
+    )
   }
 
   get #factor() {
@@ -189,9 +313,24 @@ export class StrataUnitInput extends KitControl {
       this.update()
       return
     }
-    const next = clean(clean(from / this.#factor) + units)
-    const value = this.#read(String(next))
-    if (value !== undefined) this.#set(value)
+    // In canonical units, so a step in a coarse unit adds exactly one of it.
+    const next = clean(from + units * this.#factor)
+    if (this.#holds(next)) this.#set(next)
+  }
+
+  /**
+   * Whether the quantity can hold a value, as a negative duration it cannot.
+   * @param {number} value
+   */
+  #holds(value) {
+    const quantity = this.getAttribute('quantity')
+    if (!quantity) return Number.isFinite(value)
+    try {
+      formatQuantity(quantity, value)
+      return true
+    } catch {
+      return false
+    }
   }
 
   /** @param {number} value */
