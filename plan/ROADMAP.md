@@ -136,11 +136,13 @@ The Web Components UI over the facade: tokens, kit, layout, canvas adapter, libr
 - [x] [0515b UI kit: listbox and select](M05-shell/0515b-kit-select.md) (after 0503, 0504a, 0514)
 - [ ] [0515c UI kit: unit dropdown](M05-shell/0515c-kit-unit-dropdown.md) (after 0515b)
 - [ ] [0515d UI kit: combobox](M05-shell/0515d-kit-combobox.md) (after 0515b)
+- [ ] [0516 Smaller strata-ui: tokens from data and compact CSS](M05-shell/0516-smaller-ui.md) (after 0515b)
 - [ ] [0504c UI kit: menu and toast](M05-shell/0504c-kit-menu-toast.md) (after 0504a, 0504b, 0514, 0515a, 0515b)
 - [ ] [0504d UI kit: tree and table](M05-shell/0504d-kit-tree-table.md) (after 0503, 0514, 0515b)
 - [ ] [0504e UI kit: chip, tag, empty state, skeleton, progress and avatar](M05-shell/0504e-kit-display.md) (after 0503, 0514)
 - [ ] [0513 Distribution input](M05-shell/0513-distribution-input.md) (after 0503, 0504a, 0515b, 0515c)
-- [ ] [0505 App shell, layout and command palette](M05-shell/0505-app-shell.md) (after 0503, 0504b, 0515a, 0515b)
+- [ ] [0505 App shell, layout and command palette](M05-shell/0505-app-shell.md) (after 0503, 0504b, 0515a, 0515b, 0516)
+- [ ] [0517 Offline startup benchmark](M05-shell/0517-startup-bench.md) (after 0505)
 - [ ] [0506 Canvas view adapter and outline view](M05-shell/0506-canvas-adapter.md) (after 0505, 0208, 0504c, 0504d)
 - [ ] [0507 Library panel and project tree](M05-shell/0507-library-panel.md) (after 0506, 0504e)
 - [ ] [0508 Inspector: properties, state and methods](M05-shell/0508-inspector.md) (after 0506, 0513, 0504e, 0515d)
@@ -167,7 +169,7 @@ Annotations and threaded comments designed for later collaboration, then the R0 
 - [ ] [0701 Annotations](M07-comments-and-r0-release/0701-annotations.md) (after 0206, 0506)
 - [ ] [0702 Comment threads and anchors](M07-comments-and-r0-release/0702-threads-anchors.md) (after 0115)
 - [ ] [0703 Comments UI and roll-up badges](M07-comments-and-r0-release/0703-comments-ui.md) (after 0702, 0511)
-- [ ] [0704 R0 exit test and release](M07-comments-and-r0-release/0704-r0-exit.md) (after 0701, 0703, 0605, 0512, 0305, 0306, 0309, 0429)
+- [ ] [0704 R0 exit test and release](M07-comments-and-r0-release/0704-r0-exit.md) (after 0701, 0703, 0605, 0512, 0305, 0306, 0309, 0429, 0517)
 
 ## R1 Load, chaos and tests
 
