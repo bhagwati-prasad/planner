@@ -30,14 +30,9 @@
  */
 import { define } from '../base.js'
 import { KitControl } from './control.js'
-import { Listbox, LISTBOX_CSS, normalOptions } from './listbox.js'
-import { typeahead, typeaheadIndex } from './match.js'
-import { tooltipFor } from './tooltip.js'
-import { within } from './layer.js'
+import { LISTBOX_CSS, normalOptions } from './listbox.js'
+import { Picker } from './picker.js'
 import './icon.js'
-
-/** How far Page Up and Page Down move. */
-const PAGE = 10
 
 const SELECT_CSS = `
 :host { min-width: 160px; }
@@ -92,10 +87,8 @@ export class StrataSelect extends KitControl {
   #options = null
   /** @type {string[]} the chosen values of a multiple select */
   #values = []
-  /** @type {Listbox|null} */
-  #list = null
-  /** @type {{ query: string, at: number }|null} */
-  #query = null
+  /** @type {Picker|null} */
+  #picker = null
 
   /** The options, normalised: the `options` property once set, else the children. */
   get options() {
@@ -131,7 +124,7 @@ export class StrataSelect extends KitControl {
 
   /** Whether its list is open. */
   get open() {
-    return !!this.#list?.open
+    return !!this.#picker?.open
   }
 
   /**
@@ -140,30 +133,24 @@ export class StrataSelect extends KitControl {
    */
   show() {
     this.content.focus()
-    if (!this.disabled && !this.open) this.#openAt(this.#chosenIndex())
+    if (!this.disabled && !this.open) this.#picker?.show(this.#chosenIndex())
   }
 
   /** Closes its list without a change. */
   hide() {
-    this.#list?.hide()
+    this.#picker?.hide()
   }
 
   subscribe() {
-    const trigger = this.content
-    this.#list ??= new Listbox({
+    this.#picker ??= new Picker({
       control: this,
-      trigger,
+      trigger: this.content,
+      options: () => this.options,
+      chosen: () => this.#chosenIndex(),
       choose: index => this.#choose(index),
-      closed: () => {
-        this.#query = null
-      },
+      multiple: () => this.multiple,
     })
-    this.#list.wire()
-    // Focus leaving the field closes its list unchanged, as when another select opens from a
-    // shortcut; focus a press puts on the list itself comes straight back.
-    this.listen(trigger, 'focusout', (/** @type {FocusEvent} */ event) => {
-      if (!this.#list?.holds(/** @type {Node|null} */ (event.relatedTarget))) this.hide()
-    })
+    this.#picker.wire()
     // Options given as children show at once when they change, until a property replaces them.
     const watch = new MutationObserver(() => {
       if (!this.#options) this.update()
@@ -182,79 +169,12 @@ export class StrataSelect extends KitControl {
       ],
     })
     this.cleanup(() => watch.disconnect())
-    this.listen(trigger, 'click', () => {
-      if (this.disabled) return
-      if (this.open) this.hide()
-      else {
-        trigger.focus()
-        this.#openAt(this.#chosenIndex())
-      }
-    })
-    const list = /** @type {Listbox} */ (this.#list)
-    /** @param {number} to */
-    const move = to => list.move(Math.max(0, Math.min(to, this.options.length - 1)), { key: true })
-    /** A key that opens the list where it says, or moves it once open. @param {() => number} at @param {() => number} by */
-    const go = (at, by) => () => {
-      if (this.disabled) return
-      if (this.open) move(by())
-      else this.#openAt(at())
-    }
-    const last = () => this.options.length - 1
-    const opening = go(
-      () => this.#chosenIndex(),
-      () => list.active
-    )
-    this.keys(trigger, {
-      // A held key acts once: its repeats are taken but change nothing.
-      Enter: event => {
-        if (event.repeat) return
-        if (this.open) this.#choose(list.active)
-        else opening()
-      },
-      ' ': event => this.#space(event),
-      ArrowDown: go(
-        () => this.#chosenIndex(),
-        () => list.active + 1
-      ),
-      ArrowUp: go(
-        () => this.#chosenIndex(),
-        () => list.active - 1
-      ),
-      // Alt+Down opens a closed list and does nothing to an open one; Alt+Up closes an open one
-      // and is taken on a closed one, where the app would read it as "up one level".
-      'Alt+ArrowDown': () => {
-        if (!this.open) opening()
-      },
-      'Alt+ArrowUp': () => {
-        if (!this.open) return
-        if (this.multiple) this.hide()
-        else this.#choose(list.active)
-      },
-      Home: go(
-        () => 0,
-        () => 0
-      ),
-      End: go(last, last),
-      PageDown: () => (this.open ? move(list.active + PAGE) : false),
-      PageUp: () => (this.open ? move(list.active - PAGE) : false),
-      Tab: () => {
-        // Leaving chooses only what a key moved to, never what the pointer rests on.
-        if (this.open && !this.multiple && list.keyed) this.#choose(list.active)
-        this.hide()
-        return false
-      },
-      Backspace: () => {},
-      Delete: () => {},
-      Printable: event => {
-        this.#typeAhead(event.key)
-      },
-    })
     return []
   }
 
   update() {
     // Properties set while the element upgrades arrive before it has drawn its list.
-    const list = this.#list
+    const list = this.#picker?.list
     if (!list) return
     const trigger = this.content
     const options = this.options
@@ -297,15 +217,6 @@ export class StrataSelect extends KitControl {
     return index >= 0 ? index : 0
   }
 
-  /** @param {number} index */
-  #openAt(index) {
-    const list = /** @type {Listbox} */ (this.#list)
-    this.#query = null
-    // The field's tooltips would sit over the list: they hide until hover and focus end.
-    tooltipFor(this)?.dismiss()
-    list.show(this.options.length ? index : -1)
-  }
-
   /**
    * Chooses an option: with `multiple`, toggles it and keeps the list open; otherwise closes the
    * list, then reports the change. A disabled option, or none, changes nothing.
@@ -328,43 +239,6 @@ export class StrataSelect extends KitControl {
     if (option.value === before) return
     this.setAttribute('value', option.value)
     this.changed(option.value)
-  }
-
-  /**
-   * Space joins a query being typed; otherwise it opens the list, or chooses as Enter does.
-   * @param {KeyboardEvent} event
-   */
-  #space(event) {
-    if (this.disabled || event.repeat) return
-    if (this.open && this.#typeAhead(' ')) return
-    if (this.open) this.#choose(/** @type {Listbox} */ (this.#list).active)
-    else this.#openAt(this.#chosenIndex())
-  }
-
-  /**
-   * Types ahead: opens the list if it is closed, and moves to the option the query lands on.
-   * @param {string} key
-   * @returns {boolean} whether the key joined a query
-   */
-  #typeAhead(key) {
-    if (this.disabled) return true
-    const view = /** @type {Window} */ (this.ownerDocument.defaultView)
-    // A closed list starts a fresh query, whatever was typed before it last closed.
-    if (!this.open) this.#query = null
-    const next = typeahead(this.#query, key, view.performance.now())
-    if (!next) return false
-    const list = /** @type {Listbox} */ (this.#list)
-    if (!this.open) this.#openAt(this.#chosenIndex())
-    this.#query = next
-    const options = this.options
-    const index = typeaheadIndex({
-      count: options.length,
-      label: i => options[i].label,
-      from: list.active,
-      query: next.query,
-    })
-    if (index >= 0) list.move(index, { key: true })
-    return true
   }
 }
 
