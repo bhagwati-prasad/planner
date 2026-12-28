@@ -47,6 +47,12 @@ describe('unitsFor', () => {
     assert.deepEqual(unitsFor('duration', 'w', null), ['ms', 's', 'min', 'h', 'd', 'w'])
   })
 
+  it('offers a unit once, in the field\u2019s own spelling, when that spelling is another name for a display unit', () => {
+    assert.deepEqual(unitsFor('duration', 'sec', null), ['ms', 'sec', 'min', 'h', 'd'])
+    assert.deepEqual(unitsFor('size', 'kB', null), ['B', 'kB', 'MB', 'GB', 'TB'])
+    assert.deepEqual(unitsFor('rate', 'req/sec', null), ['req/sec', 'req/min', 'req/h'])
+  })
+
   it('joins a rate\u2019s units to the field\u2019s noun', () => {
     assert.deepEqual(unitsFor('rate', 'req/s', null), ['req/s', 'req/min', 'req/h'])
     assert.deepEqual(unitsFor('rate', '/s', null), ['/s', '/min', '/h'])

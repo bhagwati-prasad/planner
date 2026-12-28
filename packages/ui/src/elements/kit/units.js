@@ -57,9 +57,12 @@ export function unitsFor(quantity, unit, units) {
   const size = (/** @type {number} */ factor) => (quantity === 'rate' ? 1 / factor : factor)
   /** @type {Map<string, number>} */
   const read = new Map()
+  // Another name for a unit already offered, such as sec beside s, is left out, so the field's own
+  // spelling wins.
   for (const each of [unit, ...named]) {
     const factor = each && !read.has(each) ? factorOf(quantity, each) : undefined
-    if (factor !== undefined) read.set(each, size(factor))
+    if (factor !== undefined && ![...read.values()].includes(size(factor)))
+      read.set(each, size(factor))
   }
   if (!read.has(unit)) return [unit]
   return [...read].sort((a, b) => a[1] - b[1]).map(([each]) => each)

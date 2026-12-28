@@ -1488,6 +1488,63 @@ test.describe('the unit dropdown', () => {
     expect((await unitReports(page)).units).toEqual([['Timeout', 's']])
   })
 
+  test('stepping in a unit whose factor is not a whole number adds exactly one, and a long value keeps every digit', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    await page.locator('#rate').evaluate(el => el.setAttribute('unit', 'req/h'))
+    const arrivals = page.getByRole('textbox', { name: 'Arrivals' })
+    await expect(arrivals).toHaveValue('3,060,000')
+    await arrivals.focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(arrivals).toHaveValue('3,060,001')
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect(arrivals).toHaveValue('3,060,011')
+    await page.locator('#payload').evaluate(el => {
+      el.setAttribute('unit', 'B')
+      const field = /** @type {any} */ (el)
+      field.value = 1_234_567_890_123
+    })
+    await page.getByRole('textbox', { name: 'Payload' }).focus()
+    await page.keyboard.press('ArrowUp')
+    expect(await fieldOf(page, 'payload')).toEqual([1_234_567_890_124, 'B'])
+  })
+
+  test('a unit that stops being a dropdown while it has focus hands focus to the number', async ({
+    page,
+  }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    const timeout = page.getByRole('textbox', { name: 'Timeout' })
+    const unit = page.getByRole('combobox', { name: 'Timeout unit', exact: true })
+    await unit.focus()
+    await page.locator('#timeout').evaluate(el => el.setAttribute('disabled', ''))
+    await expect(timeout).toBeFocused()
+    await page.locator('#timeout').evaluate(el => el.removeAttribute('disabled'))
+    await unit.focus()
+    await page.keyboard.press('Enter')
+    await expect(unit).toHaveAttribute('aria-expanded', 'true')
+    await page.locator('#timeout').evaluate(el => el.setAttribute('units', ''))
+    await expect(timeout).toBeFocused()
+    await expect(page.getByRole('listbox', { name: 'Timeout unit' })).toHaveCount(0)
+  })
+
+  test('a unit input with no unit leaves no room for one', async ({ page }) => {
+    await open(page)
+    await scene(page, 'unitInputs')
+    const display = await page.evaluate(async () => {
+      const { make } = await import('/packages/ui/test/kit-fixtures.js')
+      const field = make('strata-unit-input', { label: 'Retries', value: '5' })
+      document.getElementById('units')?.append(field)
+      const trigger = /** @type {Element} */ (
+        field.shadowRoot?.querySelector('[part="unit-trigger"]')
+      )
+      return getComputedStyle(trigger).display
+    })
+    expect(display).toBe('none')
+  })
+
   for (const theme of THEMES)
     test(`unit inputs pass axe, closed and open, in the ${theme.name} theme`, async ({ page }) => {
       await open(page, theme)

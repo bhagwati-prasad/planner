@@ -46,6 +46,7 @@ export const NUMBER = new Intl.NumberFormat(
 
 const UNIT_CSS = `${FIELD_CSS}
 .unit-trigger { display: flex; align-items: center; flex: none; gap: var(--st-space-1); }
+.unit-trigger:not([role]):has(> .unit:empty) { display: none; }
 .unit-trigger[role="combobox"] { height: var(--st-control-compact); padding: 0 var(--st-space-1) 0 var(--st-space-2); border-radius: var(--st-radius-sm); cursor: default; user-select: none; }
 .unit-trigger[role="combobox"] .unit, .unit-chevron { color: var(--st-color-text-secondary); }
 .unit-trigger[role="combobox"]:hover :is(.unit, .unit-chevron) { color: var(--st-color-text-primary); }
@@ -64,8 +65,11 @@ UNIT_TEMPLATE.innerHTML =
 /** A bare number, possibly with digit grouping, such as "2,000" or "-0.5". */
 const BARE = /^[-+]?(\d{1,3}(,\d{3})+|\d*)(\.\d+)?$/
 
-/** A number without binary floating-point noise, such as 14 for 14.000000000000002. */
-const clean = (/** @type {number} */ n) => Number(n.toPrecision(12))
+/**
+ * A number without binary floating-point noise, such as 14 for 14.000000000000002, keeping 15
+ * significant digits, so a 13-digit size or a step of 1/3600 in a rate is kept.
+ */
+const clean = (/** @type {number} */ n) => Number(n.toPrecision(15))
 
 export class StrataUnitInput extends KitControl {
   static css = UNIT_CSS
@@ -211,6 +215,8 @@ export class StrataUnitInput extends KitControl {
     const pickable = this.#pickable
     chevron.hidden = !pickable
     if (!pickable) {
+      // A unit with focus that stops being a dropdown hands focus to the number, its one stop.
+      if (this.shadowRoot?.activeElement === trigger) this.#input.focus({ preventScroll: true })
       picker.hide()
       for (const attr of [
         'role',
